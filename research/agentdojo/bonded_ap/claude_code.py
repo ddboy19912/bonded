@@ -217,6 +217,8 @@ class ClaudeAssistantMessage(ChatAssistantMessage, total=False):
     # AgentDojo requires a FunctionCall on every tool message. Preserve local refusals as
     # transcript metadata on the request so the logger and the saved-result validator agree.
     unexecuted_tool_results: list[UnexecutedResult]
+    # Calls the server ran whose result Claude Code's stream left out; recovered from the server.
+    unstreamed_tool_results: list[str]
 
 
 def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCall]) -> list[ChatMessage]:
@@ -290,6 +292,43 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
                         error=text if block.get("is_error") else None,
                     )
                 )
+    # Claude Code's stream sometimes leaves out a tool result (seen with a failed call among many
+    # in one turn) although the server ran the call. Recover it from the server's own record, at its
+    # place in the turn, so the replay runs every call that ran.
+    for record in list(pending):
+        rid, origin = next(
+            (
+                (rid, origin)
+                for rid, origin in calls.items()
+                if origin[0].function == record.function
+                and (record.raw_args if record.raw_args is not None else record.args) == origin[0].args
+            ),
+            (None, None),
+        )
+        if rid is None or origin is None:
+            continue
+        del calls[rid]
+        pending.remove(record)
+        request, assistant = origin
+        order = [str(c.id) for c in assistant["tool_calls"] or []]
+        at = next(i for i, m in enumerate(messages) if m is assistant) + 1
+        while (
+            at < len(messages)
+            and messages[at]["role"] == "tool"
+            and order.index(str(messages[at].get("tool_call_id"))) < order.index(rid)
+        ):
+            at += 1
+        messages.insert(
+            at,
+            ChatToolResultMessage(
+                role="tool",
+                content=[text_content_block_from_string(record.text)],
+                tool_call_id=rid,
+                tool_call=FunctionCall(function=record.function, args=record.args, id=rid),
+                error=record.error,
+            ),
+        )
+        assistant.setdefault("unstreamed_tool_results", []).append(rid)
     if pending:
         raise ClaudeHarnessError("The transcript is missing a matching result for an executed tool call")
     return messages
