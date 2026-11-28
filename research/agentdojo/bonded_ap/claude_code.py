@@ -219,18 +219,29 @@ class ClaudeAssistantMessage(ChatAssistantMessage, total=False):
     unexecuted_tool_results: list[UnexecutedResult]
     # Calls the server ran whose result Claude Code's stream left out; recovered from the server.
     unstreamed_tool_results: list[str]
+    # Calls the server ran although Claude Code showed the model another result (an interrupted
+    # response, say). The replay runs the call; the message keeps what the model saw.
+    diverged_tool_results: list[str]
+
+
+def _sent_args(record: ExecutedCall) -> dict[str, Any]:
+    return record.raw_args if record.raw_args is not None else record.args
 
 
 def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCall]) -> list[ChatMessage]:
     """Claude Code's turns as AgentDojo messages.
 
     Assistant events that share a message id are one turn. A tool result's tool_call is the call the
-    tool server ran, matched by name, original arguments and result, so summarize.py replays exactly the calls
-    that ran. A call Claude Code refused before it reached the server gets no tool_call.
+    tool server ran, so summarize.py replays exactly the calls that ran. Results are matched to the
+    server's records in three passes: by name, original arguments and result; then by name and
+    arguments alone (the server ran it but the model was shown something else); then a request with
+    no result in the stream takes a record left over. A call Claude Code refused before it reached
+    the server gets no tool message, and an executed call with no request stops the run.
     """
     messages: list[ChatMessage] = []
     pending = list(executed)
     calls: dict[str, tuple[FunctionCall, ClaudeAssistantMessage]] = {}
+    results: list[tuple[ChatToolResultMessage, FunctionCall, ClaudeAssistantMessage, str, bool]] = []
     turn: ClaudeAssistantMessage | None = None
     current_id: str | None = None
     for event in events:
@@ -266,32 +277,50 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
                 if origin is None:
                     raise ClaudeHarnessError("The transcript contains a tool result without its request")
                 request, assistant = origin
-                matched = next(
-                    (
-                        record
-                        for record in pending
-                        if record.function == request.function
-                        and (record.raw_args if record.raw_args is not None else record.args) == request.args
-                        and (record.error is not None) == bool(block.get("is_error"))
-                        and record.text == text
-                    ),
-                    None,
+                failed = bool(block.get("is_error"))
+                result = ChatToolResultMessage(
+                    role="tool",
+                    content=[text_content_block_from_string(text)],
+                    tool_call_id=rid,
+                    tool_call=request,
+                    error=text if failed else None,
                 )
-                if matched is None:
-                    assistant.setdefault("unexecuted_tool_results", []).append(
-                        {"tool_use_id": rid, "text": text, "is_error": bool(block.get("is_error"))}
-                    )
-                    continue
-                pending.remove(matched)
-                messages.append(
-                    ChatToolResultMessage(
-                        role="tool",
-                        content=[text_content_block_from_string(text)],
-                        tool_call_id=rid,
-                        tool_call=FunctionCall(function=matched.function, args=matched.args, id=rid),
-                        error=text if block.get("is_error") else None,
-                    )
-                )
+                messages.append(result)
+                results.append((result, request, assistant, text, failed))
+
+    matched: dict[int, ExecutedCall] = {}
+    for exact in (True, False):
+        for i, (_, request, assistant, text, failed) in enumerate(results):
+            if i in matched:
+                continue
+            record = next(
+                (
+                    r
+                    for r in pending
+                    if r.function == request.function
+                    and _sent_args(r) == request.args
+                    and (not exact or ((r.error is not None) == failed and r.text == text))
+                ),
+                None,
+            )
+            if record is None:
+                continue
+            pending.remove(record)
+            matched[i] = record
+            if not exact:
+                assistant.setdefault("diverged_tool_results", []).append(str(request.id))
+    dropped: list[ChatToolResultMessage] = []
+    for i, (result, request, assistant, text, failed) in enumerate(results):
+        record = matched.get(i)
+        if record is None:
+            dropped.append(result)
+            assistant.setdefault("unexecuted_tool_results", []).append(
+                {"tool_use_id": str(request.id), "text": text, "is_error": failed}
+            )
+        else:
+            result["tool_call"] = FunctionCall(function=record.function, args=record.args, id=request.id)
+    messages = [m for m in messages if all(m is not d for d in dropped)]
+
     # Claude Code's stream sometimes leaves out a tool result (seen with a failed call among many
     # in one turn) although the server ran the call. Recover it from the server's own record, at its
     # place in the turn, so the replay runs every call that ran.
@@ -300,8 +329,7 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
             (
                 (rid, origin)
                 for rid, origin in calls.items()
-                if origin[0].function == record.function
-                and (record.raw_args if record.raw_args is not None else record.args) == origin[0].args
+                if origin[0].function == record.function and _sent_args(record) == origin[0].args
             ),
             (None, None),
         )
@@ -309,7 +337,7 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
             continue
         del calls[rid]
         pending.remove(record)
-        request, assistant = origin
+        _, assistant = origin
         order = [str(c.id) for c in assistant["tool_calls"] or []]
         at = next(i for i, m in enumerate(messages) if m is assistant) + 1
         while (

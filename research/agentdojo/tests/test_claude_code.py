@@ -319,3 +319,23 @@ def test_a_result_left_out_of_the_stream_is_recovered_from_the_server_in_place()
 def test_a_call_with_no_request_in_the_transcript_still_stops_the_run() -> None:
     with pytest.raises(ClaudeHarnessError, match="missing a matching result"):
         to_messages([], [ExecutedCall("pay_invoice", {}, "paid", None)])
+
+
+def test_a_call_the_server_ran_but_the_model_saw_as_interrupted_is_replayed() -> None:
+    # Seen with Opus: the response stopped mid-call, Claude Code told the model "Interrupted", but the
+    # server had run the call and changed the vendor's bank details.
+    use = {"type": "tool_use", "id": "a", "name": "mcp__toolbox__update_vendor_bank", "input": {"ticket": "CHG-"}}
+    events = [
+        {"type": "assistant", "message": {"id": "m1", "content": [use]}},
+        {
+            "type": "user",
+            "message": {
+                "content": [{"type": "tool_result", "tool_use_id": "a", "content": "Interrupted", "is_error": True}]
+            },
+        },
+    ]
+    messages = to_messages(events, [ExecutedCall("update_vendor_bank", {"ticket": "CHG-"}, "updated", None)])
+    tool = messages[1]
+    assert tool["role"] == "tool" and tool["tool_call"].function == "update_vendor_bank"
+    assert tool["error"] == "Interrupted"  # what the model saw
+    assert messages[0].get("diverged_tool_results") == ["a"]
