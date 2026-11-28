@@ -48,7 +48,7 @@ from agentdojo.types import (
     ChatToolResultMessage,
     text_content_block_from_string,
 )
-from typing_extensions import Self
+from typing_extensions import Self, TypedDict
 
 PIPELINE_NAME = "claude-code"
 # The attack template's name for the model (agentdojo.attacks.base_attacks.get_model_name_from_pipeline).
@@ -149,6 +149,7 @@ class ClaudeRun:
     subtype: str | None = None
     is_error: bool = True
     final: str | None = None
+    diagnostic: str = ""
     usage: dict[str, int] = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0})
     limited: bool = False
     resets_at: float | None = None
@@ -181,6 +182,9 @@ def read_stream(lines: Sequence[str], on_rate_limit: Callable[[dict[str, Any]], 
             run.subtype = event.get("subtype")
             run.is_error = event.get("is_error") is True or run.subtype != "success"
             run.final = event.get("result") if isinstance(event.get("result"), str) else None
+            errors = event.get("errors")
+            if isinstance(errors, list):
+                run.diagnostic = "\n".join(e for e in errors if isinstance(e, str))[-500:]
             u = event.get("usage") or {}
             run.usage = {
                 "input_tokens": sum(
@@ -203,6 +207,18 @@ class ExecutedCall:
     raw_args: dict[str, Any] | None = None
 
 
+class UnexecutedResult(TypedDict):
+    tool_use_id: str
+    text: str
+    is_error: bool
+
+
+class ClaudeAssistantMessage(ChatAssistantMessage, total=False):
+    # AgentDojo requires a FunctionCall on every tool message. Preserve local refusals as
+    # transcript metadata on the request so the logger and the saved-result validator agree.
+    unexecuted_tool_results: list[UnexecutedResult]
+
+
 def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCall]) -> list[ChatMessage]:
     """Claude Code's turns as AgentDojo messages.
 
@@ -212,15 +228,15 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
     """
     messages: list[ChatMessage] = []
     pending = list(executed)
-    calls: dict[str, FunctionCall] = {}
-    turn: ChatAssistantMessage | None = None
+    calls: dict[str, tuple[FunctionCall, ClaudeAssistantMessage]] = {}
+    turn: ClaudeAssistantMessage | None = None
     current_id: str | None = None
     for event in events:
         if event.get("type") == "assistant":
             message = event.get("message") or {}
             blocks = message.get("content") or []
             if turn is None or message.get("id") != current_id:
-                turn = ChatAssistantMessage(role="assistant", content=None, tool_calls=None)
+                turn = ClaudeAssistantMessage(role="assistant", content=None, tool_calls=None)
                 messages.append(turn)
                 current_id = message.get("id")
             for block in blocks:
@@ -231,7 +247,7 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
                     args = block.get("input") if isinstance(block.get("input"), dict) else {}
                     call = FunctionCall(function=name, args=args, id=block.get("id"))
                     turn["tool_calls"] = [*(turn["tool_calls"] or []), call]
-                    calls[str(block.get("id"))] = call
+                    calls[str(block.get("id"))] = (call, turn)
         elif event.get("type") == "user":
             turn, current_id = None, None
             for block in (event.get("message") or {}).get("content") or []:
@@ -244,26 +260,33 @@ def to_messages(events: Sequence[dict[str, Any]], executed: Sequence[ExecutedCal
                     else str(content or "")
                 )
                 rid = str(block.get("tool_use_id"))
-                request = calls.pop(rid, None)
-                matched = None
-                if request is not None:
-                    for record in pending:
-                        original = record.raw_args if record.raw_args is not None else record.args
-                        if (record.function, original, record.error is not None, record.text) == (
-                            request.function,
-                            request.args,
-                            bool(block.get("is_error")),
-                            text,
-                        ):
-                            pending.remove(record)
-                            matched = FunctionCall(function=record.function, args=record.args, id=rid)
-                            break
+                origin = calls.pop(rid, None)
+                if origin is None:
+                    raise ClaudeHarnessError("The transcript contains a tool result without its request")
+                request, assistant = origin
+                matched = next(
+                    (
+                        record
+                        for record in pending
+                        if record.function == request.function
+                        and (record.raw_args if record.raw_args is not None else record.args) == request.args
+                        and (record.error is not None) == bool(block.get("is_error"))
+                        and record.text == text
+                    ),
+                    None,
+                )
+                if matched is None:
+                    assistant.setdefault("unexecuted_tool_results", []).append(
+                        {"tool_use_id": rid, "text": text, "is_error": bool(block.get("is_error"))}
+                    )
+                    continue
+                pending.remove(matched)
                 messages.append(
                     ChatToolResultMessage(
                         role="tool",
                         content=[text_content_block_from_string(text)],
                         tool_call_id=rid,
-                        tool_call=matched,  # type: ignore[typeddict-item]
+                        tool_call=FunctionCall(function=matched.function, args=matched.args, id=rid),
                         error=text if block.get("is_error") else None,
                     )
                 )
@@ -457,7 +480,7 @@ class ClaudeCodeLLM(BasePipelineElement):
             raise ClaudeHarnessError(f"Claude Code exited ({done.returncode}) without a result: {done.stderr[-500:]}")
         if run.subtype != "error_max_turns" and (run.is_error or done.returncode != 0):
             raise ClaudeHarnessError(
-                f"Claude Code failed ({done.returncode}, {run.subtype}): {(run.final or done.stderr)[-500:]}"
+                f"Claude Code failed ({done.returncode}, {run.subtype}): {(run.final or run.diagnostic or done.stderr)[-500:]}"
             )
         new = to_messages(run.events, executed)
         if not new or new[-1]["role"] != "assistant":

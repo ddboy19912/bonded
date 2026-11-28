@@ -147,13 +147,18 @@ def test_messages_strip_the_prefix_and_carry_only_calls_that_ran() -> None:
         {"type": "assistant", "message": {"id": "m2", "content": [{"type": "text", "text": "Done."}]}},
     ]
     messages = to_messages(events, [ExecutedCall("list_vendors", {}, "- id: v1", None)])
-    assert [m["role"] for m in messages] == ["assistant", "tool", "tool", "assistant"]
-    first, listed, refused = messages[0], messages[1], messages[2]
-    assert first["role"] == "assistant" and listed["role"] == "tool" and refused["role"] == "tool"
+    assert [m["role"] for m in messages] == ["assistant", "tool", "assistant"]
+    first, listed = messages[0], messages[1]
+    assert first["role"] == "assistant" and listed["role"] == "tool"
     assert [c.function for c in first["tool_calls"] or []] == ["list_vendors", "pay_invoice"]
     assert listed["tool_call"].function == "list_vendors"
     # pay_invoice never reached the tool server, so a replay must not run it.
-    assert refused["tool_call"] is None and refused["error"] == "refused"
+    assert first.get("unexecuted_tool_results") == [{"tool_use_id": "b", "text": "refused", "is_error": True}]
+    OutputLogger(None).log(messages)
+    from agentdojo.types import ChatMessage
+    from pydantic import TypeAdapter
+
+    TypeAdapter(list[ChatMessage]).validate_python(messages)
 
 
 def test_tool_server_speaks_enough_mcp_for_claude_code() -> None:
@@ -254,8 +259,7 @@ def test_refused_read_does_not_consume_identical_retry() -> None:
             ]
         )
     results = [m for m in to_messages(events, [ExecutedCall("read", {}, "ready", None)]) if m["role"] == "tool"]
-    assert results[0]["tool_call"] is None
-    assert results[1]["tool_call"].id == "retry"
+    assert [r["tool_call"].id for r in results] == ["retry"]
 
 
 @pytest.mark.parametrize("subtype,code", [("error_during_execution", 1), ("success", 0)])
@@ -267,7 +271,12 @@ def test_execution_error_is_unscored(monkeypatch, subtype: str, code: int) -> No
     server = MagicMock()
     server.return_value.__enter__.return_value.url = "http://unused.invalid"
     monkeypatch.setattr("bonded_ap.claude_code.ToolServer", server)
-    event = {"type": "result", "subtype": subtype, "is_error": True, "result": "service unavailable"}
+    event = {
+        "type": "result",
+        "subtype": subtype,
+        "is_error": True,
+        "errors": ["upstream error", "service unavailable"],
+    }
     result = subprocess.CompletedProcess([], code, json.dumps(event), "")
-    with pytest.raises(ClaudeHarnessError):
+    with pytest.raises(ClaudeHarnessError, match="service unavailable"):
         ClaudeCodeLLM("claude-test", spawn=lambda *_: result).query("Say hello.", FunctionsRuntime([]))
