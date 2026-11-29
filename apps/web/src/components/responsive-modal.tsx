@@ -79,7 +79,7 @@ export function ResponsiveModal({
               </DialogDescription>
             </div>
           </DialogHeader>
-          <div className="min-h-0 overflow-y-auto px-7 pb-7">{children}</div>
+          <div className="min-h-0 overflow-y-auto px-7 pb-6">{children}</div>
         </DialogContent>
       </Dialog>
     );
@@ -116,7 +116,7 @@ function ModalMark({ children }: { children: ReactNode }) {
 /** A modal's buttons: at its foot on the right, or stacked full width on phones. */
 export function ModalActions({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-7 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-end">
+    <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
       {children}
     </div>
   );

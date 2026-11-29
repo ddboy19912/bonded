@@ -445,8 +445,8 @@ export function ConfirmButton({
 /** A new API key, shown once. */
 export function KeyOnce({ apiKey }: { apiKey: string }) {
   return (
-    <SecretOnce label="Your agent's API key" value={apiKey}>
-      Your agent sends it to POST /payments/check before each payment.
+    <SecretOnce label="API key" value={apiKey}>
+      Copy it before you close this.
     </SecretOnce>
   );
 }

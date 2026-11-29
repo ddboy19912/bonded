@@ -48,7 +48,7 @@ export function CopyBlock({
   );
 }
 
-/** A secret shown once: copy it now, it won't be shown again. */
+/** A secret shown once: the value in a plain block with a copy button, a short warning under it. */
 export function SecretOnce({
   label,
   value,
@@ -59,15 +59,19 @@ export function SecretOnce({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-l-2 border-warn/60 pl-4 text-sm">
-      <p className="font-semibold">{label}: copy it now, it won't be shown again</p>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <code className="min-w-0 flex-1 rounded-lg bg-black/40 px-3 py-2 font-mono text-xs break-all text-soft">
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <div className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-sunken py-2 pr-2 pl-4">
+        <code
+          aria-label={label}
+          className="min-w-0 flex-1 font-mono text-[13.5px] leading-relaxed break-all text-ink"
+        >
           {value}
         </code>
-        <CopyButton text={value} />
+        <CopyButton text={value} variant="icon" />
       </div>
-      {children && <div className="text-xs text-soft">{children}</div>}
+      <p className="text-xs leading-relaxed text-muted">
+        <span className="text-warn">Shown once.</span> {children}
+      </p>
     </div>
   );
 }
