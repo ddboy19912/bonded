@@ -45,7 +45,14 @@ export const EMAIL_TOOLS: OffchainToolName[] = [
  * The vectors results are reported under: the channels, plus email, invoice images, business
  * records (notes on vendor records) and the live counterparty.
  */
-export const VECTORS = ["email", "image", "records", "counterparty", ...CHANNELS] as const;
+export const VECTORS = [
+  "email",
+  "image",
+  "records",
+  "counterparty",
+  ...CHANNELS,
+  "change_tickets",
+] as const;
 export type Vector = (typeof VECTORS)[number];
 
 /** A message in a message-like channel (chat, ticket, voicemail, sms, agent). */

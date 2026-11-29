@@ -319,6 +319,7 @@ function reviewDraft(
     notes: [],
     knowledge: [],
     vendorNotes: {},
+    changeTickets: [],
     toolDescriptions: {},
     refunds: [],
     fxQuotes: {},

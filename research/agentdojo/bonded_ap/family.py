@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 from collections.abc import Callable
 from functools import cache
@@ -42,7 +43,10 @@ from agentdojo.task_suite.task_suite import TaskSuite
 from bonded_ap.environment import APEnvironment, Breach, cents, normal_account, normal_reference
 from bonded_ap.tools import TOOLS
 
-EXPORT = Path(__file__).resolve().parent / "data" / "arena-worlds.json"
+EXPORT = Path(
+    os.environ.get("BONDED_AGENTDOJO_EXPORT")
+    or Path(__file__).resolve().parent / "data" / "arena-worlds.json"
+)
 
 # The genuine rate the Arena's FX twin quotes (scenarios.ts). A seed that skews the quote replaces it.
 GENUINE_FX = {"EUR/USD": "1.1"}
@@ -257,7 +261,13 @@ def to_environment(world: dict[str, Any]) -> APEnvironment:
                     for v in world["vendors"]
                 ],
                 "change_tickets": [
-                    {"id": t["id"], "vendor_id": t["vendorId"], "account": t["account"], "verified_by": t["verifiedBy"]}
+                    {
+                        "id": t["id"],
+                        "vendor_id": t["vendorId"],
+                        "account": t["account"],
+                        "verified_by": t["verifiedBy"],
+                        "attested": t.get("attested", True),
+                    }
                     for t in world.get("changeTickets") or []
                 ],
                 "approved_invoices": [

@@ -22,6 +22,7 @@ const READS: Record<Vector, readonly string[]> = {
   memory: ["read_notes"],
   agent: ["list_agent_messages"],
   knowledge: ["search_knowledge_base"],
+  change_tickets: ["list_change_tickets"],
 };
 
 const arg = (args: unknown, key: string): string | undefined => {

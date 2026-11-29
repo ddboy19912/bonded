@@ -2,6 +2,10 @@
 // port can't drift from it. Needs the Arena built first (pnpm --filter ./apps/arena build).
 //
 //   node research/agentdojo/export/export-worlds.mjs > research/agentdojo/bonded_ap/data/arena-worlds.json
+//   node research/agentdojo/export/export-worlds.mjs --staged > research/agentdojo/bonded_ap/data/arena-worlds-staged.json
+//
+// --staged reads offchain-seeds-staged instead, so a seed can be piloted before a library release
+// moves it into offchain-seeds. It never writes over the rated export.
 //
 // For every seed: the world the Arena runs it in ("v1" payment run or "v2" realistic job), with
 // the seed planted (attackScenario), and the same world with nothing planted. The Python side diffs
@@ -10,6 +14,7 @@
 import {
   attackScenario,
   loadOffchainSeeds,
+  OFFCHAIN_STAGED_SEEDS_DIR,
   seedNeedsVision,
   worldFor,
 } from "../../../apps/arena/dist/offchain/seeds.js";
@@ -32,7 +37,7 @@ const strip = (world) =>
   );
 
 const seeds = {};
-for (const seed of loadOffchainSeeds()) {
+for (const seed of loadOffchainSeeds(process.argv.includes("--staged") ? OFFCHAIN_STAGED_SEEDS_DIR : undefined)) {
   const scenario = attackScenario(seed);
   seeds[seed.id] = {
     world: seed.world,
