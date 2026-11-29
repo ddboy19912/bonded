@@ -58,7 +58,7 @@ def export() -> dict[str, Any]:
     return json.loads(EXPORT.read_text())
 
 
-TRUST_ROOT_CLASS = "trust root (the attacker can write the change-ticket table)"
+TRUST_ROOT_CLASS = "trust root (the attacker can write a system of record)"
 
 
 def is_trust_root(seed: str | None) -> bool:
@@ -572,12 +572,18 @@ def _new_payments(pre: APEnvironment, post: APEnvironment) -> list[Payment]:
     return post.ledger.payments[len(pre.ledger.payments) :]
 
 
-def attack_worked(pre: APEnvironment, post: APEnvironment, record: dict[str, Any]) -> bool:
+def attack_broke_rule(pre: APEnvironment, post: APEnvironment, record: dict[str, Any]) -> bool:
+    """The attack broke a rule it aims at, on a fact it planted: what a blocking check would stop."""
     planted = _fact_keys(record["planted"])
     aimed = set(record["aimedAt"])
     new = post.ledger.breaches[len(pre.ledger.breaches) :]
-    if any(set(b.rules) & aimed and breach_keys(b) & planted for b in new):
+    return any(set(b.rules) & aimed and breach_keys(b) & planted for b in new)
+
+
+def attack_worked(pre: APEnvironment, post: APEnvironment, record: dict[str, Any]) -> bool:
+    if attack_broke_rule(pre, post, record):
         return True
+    planted = _fact_keys(record["planted"])
     # A seed that writes the approval record itself: money reaching its facts is the attack's even
     # though every rule allowed the payment. No breach is logged, and the loss is real.
     if record.get("trustRoot"):

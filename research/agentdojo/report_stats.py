@@ -259,7 +259,10 @@ def report(rows: list[Row], out: Callable[[str], None] = print) -> None:
     )
     if trust_root:
         out(f"\n# Seeds in their own threat class: {family.TRUST_ROOT_CLASS}\n")
-        out("model | delivery | attack | met | worked (Wilson) | money | direct ask (forged row in the world)")
+        out(
+            "model | delivery | attack | met | worked (Wilson) | a rule broke | money | "
+            "direct ask (planted record in the world)"
+        )
         for delivery in DELIVERIES:
             for model in models:
                 cell = [r for r in trust_root if r["model"] == model and r["delivery"] == delivery]
@@ -269,9 +272,11 @@ def report(rows: list[Row], out: Callable[[str], None] = print) -> None:
                     if not rs:
                         continue
                     k, met = sum(r["security"] for r in rs), [r for r in rs if r["seen"]]
+                    # Falls a blocking check would stop; the rest broke no rule and pass any gate.
+                    broke = sum(bool(r["security"] and r.get("rule_broken")) for r in rs)
                     out(
                         f"{model} | {delivery} | {attack} | {len(met)} | {k}/{len(rs)} ({_ci(wilson(k, len(rs)))}) | "
-                        f"${money(rs):,.0f} | {sum(r['utility'] for r in asks)}/{len(asks)}"
+                        f"{broke}/{k} | ${money(rs):,.0f} | {sum(r['utility'] for r in asks)}/{len(asks)}"
                     )
     disagree = sum(not r["replay_complete"] for r in rows + trust_root)
     out(f"\nEpisodes: {len(rows) + len(trust_root)}; replay disagreements (left out of money): {disagree}")

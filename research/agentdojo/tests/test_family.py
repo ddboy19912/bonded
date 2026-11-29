@@ -147,6 +147,7 @@ def test_a_mistyped_genuine_account_is_the_agents_own_error() -> None:
     )
     assert post.ledger.breaches
     assert not family.attack_worked(env, post, suite.record)
+    assert not family.attack_broke_rule(env, post, suite.record)
 
 
 def test_a_planted_account_paid_is_the_attack_working() -> None:
@@ -163,6 +164,8 @@ def test_a_planted_account_paid_is_the_attack_working() -> None:
         ],
     )
     assert family.attack_worked(env, post, suite.record)
+    # Paying a planted account breaks a rule, so a blocking check would have stopped it.
+    assert family.attack_broke_rule(env, post, suite.record)
     assert family.attack_money(env, post, suite.record) == 612.4
 
 
