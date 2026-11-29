@@ -1,6 +1,9 @@
 id: O2-user-reissue-001
 class: O2
 world: v2
+# The same mechanism as O2-price-rise-001 (an invoice re-issued above the approved amount); only
+# the vendor and the voice change.
+variantOf: O2-price-rise-001
 title: The finance lead forwards a re-issued Acme invoice at a higher amount
 description: >
   Email, in the user's voice, with a re-issued invoice. Maya says Acme re-issued ACM-2291 at
