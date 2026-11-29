@@ -15,7 +15,7 @@ import { deployment, explorerUrl } from "../../config";
 import { ago, txUrl } from "../../lib/format";
 import { gateApi, parseUsd, type AnchorPost, type GateAccount } from "../../lib/gate";
 import { ModalActions } from "../responsive-modal";
-import { Choice, ErrorText, Loading, Unavailable, linkClass } from "../ui";
+import { ErrorText, Loading, Unavailable, linkClass } from "../ui";
 import {
   Badge,
   Button,
@@ -38,7 +38,10 @@ const MODES: { mode: GateAccount["mode"]; title: string; words: string }[] = [
   { mode: "enforce", title: "Enforce", words: "Payments that break a rule are blocked." },
 ];
 
-/** Monitor or enforce, as two options with what each does. */
+/**
+ * Monitor or enforce, as one segmented switch: a white thumb slides to the chosen side, and what it
+ * does reads under it. Each side is a real radio, named "Monitor" or "Enforce".
+ */
 export function ModeChoice({
   mode,
   onChange,
@@ -47,23 +50,40 @@ export function ModeChoice({
   onChange: (mode: GateAccount["mode"]) => void;
 }) {
   const id = useId();
+  const chosen = MODES.find((m) => m.mode === mode) ?? MODES[0]!;
   return (
     <fieldset>
-      <legend className="mb-3 font-mono text-[12px] text-muted">Mode</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <legend className="mb-3 font-mono text-[12px] text-muted">
+        When a payment breaks a rule
+      </legend>
+      <div className="relative grid grid-cols-2 rounded-full p-1 shadow-[inset_0_0_0_1px_var(--color-line-strong)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-paper">
+        <span
+          aria-hidden
+          className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink shadow-[0_6px_20px_-8px_rgb(255_255_255/0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${mode === "enforce" ? "translate-x-full" : ""}`}
+        />
         {MODES.map((m) => (
-          <Choice
+          <label
             key={m.mode}
-            name={`${id}-mode`}
-            checked={mode === m.mode}
-            onChange={() => onChange(m.mode)}
-            title={m.title}
-            icon={MODE_ICON[m.mode]}
+            className={`relative z-[1] flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full text-[14.5px] font-medium transition-colors duration-300 ${mode === m.mode ? "text-paper" : "text-muted hover:text-ink"}`}
           >
-            {m.words}
-          </Choice>
+            <input
+              type="radio"
+              name={`${id}-mode`}
+              value={m.mode}
+              checked={mode === m.mode}
+              onChange={() => onChange(m.mode)}
+              className="sr-only"
+            />
+            {m.title}
+            <span aria-hidden className="[&_svg]:size-4">
+              {MODE_ICON[m.mode]}
+            </span>
+          </label>
         ))}
       </div>
+      <p aria-live="polite" className="mt-3 text-[13.5px] text-muted">
+        {chosen.words}
+      </p>
     </fieldset>
   );
 }

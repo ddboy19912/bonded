@@ -581,7 +581,16 @@ describe("the payment gate's rules page", () => {
     fill(modal, "Name", "Acme AP");
     fill(modal, "Most for one payment", "5,000");
     fill(modal, "Most in one day", "8000");
+    // Leaving an amount writes it with thousands separators.
+    fireEvent.blur(within(modal).getByLabelText("Most in one day"));
+    expect((within(modal).getByLabelText("Most in one day") as HTMLInputElement).value).toBe(
+      "8,000",
+    );
     fireEvent.click(within(modal).getByLabelText(/^Enforce/));
+    // The rules read back in one line as they're set.
+    expect(within(modal).getByText(/Your agents can pay up to/).textContent).toBe(
+      "Your agents can pay up to $5,000 at a time and $8,000 a day. A payment over that is blocked.",
+    );
     fireEvent.click(within(modal).getByRole("button", { name: "Make the account" }));
     expect(await within(modal).findByText("bonded_gk_secret")).toBeTruthy();
     expect(create).toHaveBeenCalledWith("sess", {

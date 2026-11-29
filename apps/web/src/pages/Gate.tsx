@@ -38,6 +38,62 @@ import {
 import { ago, short } from "../lib/format";
 import { gateApi, parseUsd, type GateAccount } from "../lib/gate";
 import { DOCS_GATE } from "../lib/routes";
+import { ICONS, Icon } from "../components/nav-icons";
+
+/** "5000" becomes "5,000" once the field is left; anything that isn't an amount stays as typed. */
+const dollars = (text: string) => {
+  const v = parseUsd(text);
+  return v === null
+    ? text
+    : v.toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+};
+
+/** A strong word in a sentence. */
+const Strong = ({ children }: { children: ReactNode }) => (
+  <span className="font-medium text-ink">{children}</span>
+);
+
+/**
+ * The account's rules read back in one sentence as they're set, so the owner sees what they're
+ * about to make before they make it.
+ */
+function RulesInOneLine({
+  perPayment,
+  perDay,
+  mode,
+  freeze,
+}: {
+  perPayment: number | null;
+  perDay: number | null;
+  mode: GateAccount["mode"];
+  freeze: boolean;
+}) {
+  const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  return (
+    <p
+      aria-live="polite"
+      className="rounded-2xl bg-white/[0.03] px-5 py-4 text-[14px] leading-relaxed text-soft shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]"
+    >
+      {perPayment === null || perDay === null ? (
+        <span className="text-muted">
+          Set both limits to see the account&apos;s rules in one line.
+        </span>
+      ) : (
+        <>
+          Your agents can pay up to <Strong>{usd(perPayment)}</Strong> at a time and{" "}
+          <Strong>{usd(perDay)}</Strong> a day. A payment over that is{" "}
+          <Strong>{mode === "enforce" ? "blocked" : "allowed and logged"}</Strong>
+          {freeze ? (
+            <>
+              , and the account <Strong>freezes</Strong> until you lift it
+            </>
+          ) : null}
+          .
+        </>
+      )}
+    </p>
+  );
+}
 
 /** A new account's limits and mode. It sits inside the modal, so closing it clears the form. */
 function NewAccountForm({
@@ -94,23 +150,30 @@ function NewAccountForm({
           label="Most for one payment"
           value={perPayment}
           onChange={setPerPayment}
-          placeholder="5000"
+          onBlur={() => setPerPayment(dollars)}
+          placeholder="5,000"
           inputMode="decimal"
-          suffix="USD"
+          prefix="$"
+          large
+          mono={false}
           error={touched && maxPaymentUsd === null ? "Enter an amount in dollars." : null}
         />
         <TextField
           label="Most in one day"
           value={perDay}
           onChange={setPerDay}
-          placeholder="20000"
+          onBlur={() => setPerDay(dollars)}
+          placeholder="20,000"
           inputMode="decimal"
-          suffix="USD"
+          prefix="$"
+          large
+          mono={false}
           error={touched && maxDailyUsd === null ? "Enter an amount in dollars." : null}
         />
       </div>
       <ModeChoice mode={mode} onChange={setMode} />
       <FreezeSwitch checked={freeze} onChange={setFreeze} />
+      <RulesInOneLine perPayment={maxPaymentUsd} perDay={maxDailyUsd} mode={mode} freeze={freeze} />
       <ErrorText error={action.error} />
       <ModalActions>
         <p className="mr-auto hidden font-mono text-[11.5px] text-muted sm:block">
@@ -142,6 +205,7 @@ function NewAccount({
       open={open}
       onOpenChange={onOpenChange}
       eyebrow="Payment gate"
+      icon={made ? undefined : <Icon d={ICONS.gate} className="size-5" />}
       // Room for the two limits and the two modes side by side, each on one line.
       wide
       title={made ? "Copy your key" : "New gate account"}

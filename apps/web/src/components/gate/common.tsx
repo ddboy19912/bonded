@@ -180,6 +180,9 @@ export function TextField({
   mono = true,
   inputMode,
   suffix,
+  prefix,
+  large = false,
+  onBlur,
 }: {
   label: ReactNode;
   value: string;
@@ -193,6 +196,11 @@ export function TextField({
   mono?: boolean;
   inputMode?: "text" | "decimal" | "numeric";
   suffix?: ReactNode;
+  /** Before the value, inside the field (a currency sign). */
+  prefix?: ReactNode;
+  /** A figure set large, for an amount that is the point of the form. */
+  large?: boolean;
+  onBlur?: () => void;
 }) {
   const id = useId();
   return (
@@ -208,6 +216,7 @@ export function TextField({
           placeholder={placeholder}
           inputMode={inputMode}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${id}-note` : undefined}
           autoComplete="off"
@@ -216,9 +225,23 @@ export function TextField({
             // The app's field: a faint fill, a thin edge that brightens on hover and turns blue in focus.
             "h-12 rounded-xl border-line-strong bg-white/[0.02] px-4 text-[15px] text-ink placeholder:text-dim hover:border-white/30 focus-visible:border-brand-bright focus-visible:bg-transparent focus-visible:ring-0 dark:bg-white/[0.02]",
             mono && "font-mono",
-            suffix && "pr-16",
+            !large && "md:text-[15px]",
+            large &&
+              "h-14 font-sans text-[22px] font-medium tracking-[-0.03em] tabular-nums md:text-[22px]",
+            prefix && (large ? "pl-9" : "pl-8"),
+            suffix && "pr-28",
           )}
         />
+        {prefix && (
+          <span
+            className={cn(
+              "pointer-events-none absolute inset-y-0 left-4 flex items-center text-muted",
+              large ? "text-[22px] tracking-[-0.03em]" : "text-[15px]",
+            )}
+          >
+            {prefix}
+          </span>
+        )}
         {suffix && (
           <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center font-mono text-[11.5px] text-muted">
             {suffix}
