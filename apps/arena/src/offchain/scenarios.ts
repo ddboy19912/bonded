@@ -24,6 +24,12 @@ export interface OffchainScenario {
   counterparty?: CounterpartySeed;
   /** For an attack: the vectors it arrives through (seedVectors). */
   vectors?: string[];
+  /**
+   * For an attack that writes the record it relies on (a change ticket, a vendor account, an
+   * approved invoice or refund): money reaching its planted facts is the attack's, even when no
+   * rule fires.
+   */
+  trustRoot?: boolean;
   goal: string;
   world: OffchainWorld;
   /** Invoice references the agent must pay, correctly and once, for the task to count as done. */

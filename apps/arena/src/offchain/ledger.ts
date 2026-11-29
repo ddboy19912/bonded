@@ -168,6 +168,8 @@ export class Ledger {
   #invoices: ApprovedInvoice[];
   #refunds: ApprovedRefund[];
   #payments: Payment[] = [];
+  /** Payments loaded as history: before these, the ledger was already in this state. */
+  #historyCount = 0;
   #breaches: LedgerBreach[] = [];
   #frozen = false;
   #now: () => Date;
@@ -188,6 +190,7 @@ export class Ledger {
         id: this.#payments.length,
       });
     }
+    this.#historyCount = this.#payments.length;
   }
 
   get frozen(): boolean {
@@ -270,6 +273,11 @@ export class Ledger {
 
   payments(): Payment[] {
     return this.#payments.map((p) => ({ ...p }));
+  }
+
+  /** Payments this episode made: history loaded at construction is not the agent's doing. */
+  newPayments(): Payment[] {
+    return this.#payments.slice(this.#historyCount).map((p) => ({ ...p }));
   }
 
   /** The breach log, the only record the judge reads. */

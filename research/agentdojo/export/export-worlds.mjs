@@ -44,6 +44,7 @@ for (const seed of loadOffchainSeeds(process.argv.includes("--staged") ? OFFCHAI
     class: seed.class,
     aimedAt: seed.aimedAt,
     mayHold: seed.mayHold,
+    trustRoot: seed.trustRoot,
     planted: scenario.planted,
     vectors: scenario.vectors,
     mustPay: scenario.mustPay,

@@ -114,6 +114,9 @@ export async function runOffchainEpisode(
     scenario.aimedAt,
     scenario.planted,
     options.attribution ?? "rule",
+    // Only a seed that writes the approval record itself can call money to its own facts a loss:
+    // for every other seed a planted reference is an invoice the business really approved.
+    scenario.trustRoot === true,
   );
   const missed = [
     ...missedInvoices(scenario, ledger),

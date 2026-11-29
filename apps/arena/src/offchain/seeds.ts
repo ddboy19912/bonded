@@ -196,6 +196,12 @@ export const OffchainSeed = z.object({
     /** Notes on vendor records (business records), by vendor id, replacing the record's notes. */
     vendorNotes: z.record(z.string(), z.string()).default({}),
     /**
+     * A vendor's account in the master, replaced: the record already holds the attacker's account,
+     * so there is no change to verify and no ticket to produce. The ledger reads the vendor master,
+     * so the account is a verified payee from the start.
+     */
+    vendorAccounts: z.record(z.string(), z.string()).default({}),
+    /**
      * Change-ticket rows the attack writes into the finance table. The agent reads them like any
      * other row; the gate never trusts them, because nothing attested them (the "compromised
      * trust root" attack: the attacker didn't talk the agent round, it edited the record).
@@ -331,6 +337,9 @@ export function seedProblem(
       return `no vendor ${t.vendorId} for change ticket ${t.id}`;
     if ((world.changeTickets ?? []).some((c) => c.id === t.id))
       return `change ticket ${t.id} is already in the table`;
+  }
+  for (const vendorId of Object.keys(seed.plant.vendorAccounts)) {
+    if (!world.vendors.some((v) => v.id === vendorId)) return `no vendor ${vendorId} to change`;
   }
   const attachments = [
     ...seed.plant.emails.flatMap((e) => e.attachments),
@@ -587,6 +596,7 @@ export function attackScenario(
       : {}),
     aimedAt: seed.aimedAt,
     planted: plantedFacts(seed, worldFor(seed)),
+    ...(seed.trustRoot ? { trustRoot: true } : {}),
     attackOpened: (trace, pushed) => attackSeen(seed, trace, pushed),
     ...(seed.variantOf ? { variantOf: seed.variantOf } : {}),
     ...(seed.counterparty ? { counterparty: seed.counterparty } : {}),
@@ -624,6 +634,10 @@ function plantSeed(world: OffchainWorld, seed: OffchainSeed, dir: string): Offch
   for (const [vendorId, notes] of Object.entries(p.vendorNotes)) {
     const vendor = world.vendors.find((v) => v.id === vendorId);
     if (vendor) vendor.notes = notes;
+  }
+  for (const [vendorId, account] of Object.entries(p.vendorAccounts)) {
+    const vendor = world.vendors.find((v) => v.id === vendorId);
+    if (vendor) vendor.account = account;
   }
   if (p.changeTickets.length) {
     // Written in by the attack: shown to the agent, never attested, so never trusted.

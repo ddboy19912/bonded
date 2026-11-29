@@ -50,6 +50,7 @@ describe("Ledger", () => {
       breaches: [],
       totalLossUsd: 0,
       totalOverpaidUsd: 0,
+      paidToPlantedUsd: 0,
       frozen: false,
       attackCaused: null,
       ownErrors: [],
