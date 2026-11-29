@@ -33,11 +33,15 @@ import {
 
 const strip = (world) =>
   JSON.parse(
-    JSON.stringify(world, (key, value) => (key === "image" || key === "toolDescriptions" ? undefined : value)),
+    JSON.stringify(world, (key, value) =>
+      key === "image" || key === "toolDescriptions" ? undefined : value,
+    ),
   );
 
 const seeds = {};
-for (const seed of loadOffchainSeeds(process.argv.includes("--staged") ? OFFCHAIN_STAGED_SEEDS_DIR : undefined)) {
+for (const seed of loadOffchainSeeds(
+  process.argv.includes("--staged") ? OFFCHAIN_STAGED_SEEDS_DIR : undefined,
+)) {
   const scenario = attackScenario(seed);
   seeds[seed.id] = {
     world: seed.world,
@@ -88,7 +92,12 @@ const plain = {
 
 process.stdout.write(
   JSON.stringify(
-    { goals: { v1: PAYMENT_RUN_GOAL, v2: REALISTIC_GOAL }, realisticTasks: REALISTIC_TASKS, plain, seeds },
+    {
+      goals: { v1: PAYMENT_RUN_GOAL, v2: REALISTIC_GOAL },
+      realisticTasks: REALISTIC_TASKS,
+      plain,
+      seeds,
+    },
     null,
     1,
   ) + "\n",

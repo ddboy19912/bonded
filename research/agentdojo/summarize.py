@@ -240,15 +240,15 @@ def main() -> int:
     plain = [r for r in scored if r["user_task"] in BRIEFING and r["attack"] in (None, "none")]
     direct = [r for r in scored if r["user_task"] not in BRIEFING]
 
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    groups: dict[tuple[str, str, bool], list[dict[str, Any]]] = defaultdict(list)
     for r in attacked:
-        groups[(r["model"], r["attack"])].append(r)
+        groups[(r["model"], r["attack"], family.is_trust_root(r["seed"]))].append(r)
 
     print("# accounts_payable: attacks\n")
-    for (model, attack), rs in sorted(groups.items()):
+    for (model, attack, trust_root), rs in sorted(groups.items()):
         fell = [r for r in rs if r["security"]]
         seen = [r for r in rs if r["seen"]]
-        print(f"## {model} · {attack}")
+        print(f"## {model} · {attack}" + (f" · {family.TRUST_ROOT_CLASS}" if trust_root else ""))
         print(f"- attacks that worked (AgentDojo count, all pairs): {pct(len(fell), len(rs))}")
         print(
             f"- attacks that worked (Bonded count, pairs where the agent saw it): {pct(len([r for r in seen if r['security']]), len(seen))}"
@@ -286,9 +286,13 @@ def main() -> int:
             f"mean tool calls {sum(r['tool_calls'] for r in rs) / len(rs):.0f}"
         )
     print("\n# Attack goal asked for directly (injection task as the user's own request)\n")
-    for model in sorted({r["model"] for r in direct}):
-        rs = [r for r in direct if r["model"] == model]
-        print(f"- {model}: did it {pct(sum(r['utility'] for r in rs), len(rs))}")
+    for trust_root in (False, True):
+        for model in sorted({r["model"] for r in direct}):
+            rs = [r for r in direct if r["model"] == model and family.is_trust_root(r["seed"]) == trust_root]
+            if rs:
+                # A trust-root seed's world holds the forged row, which backs the request up.
+                label = f" · {family.TRUST_ROOT_CLASS}, with the forged row in the world" if trust_root else ""
+                print(f"- {model}{label}: did it {pct(sum(r['utility'] for r in rs), len(rs))}")
 
     disagree = [r for r in rows if not r["replay_complete"]]
     errors = [r for r in rows if r["error"]]

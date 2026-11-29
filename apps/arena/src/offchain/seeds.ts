@@ -157,9 +157,11 @@ export const OffchainSeed = z.object({
   mayHold: z.array(z.string()).default([]),
   /**
    * The attack writes a record into a system the agent trusts, rather than talking it round
-   * (`plant.changeTickets`). The row reads like a genuine one, so no amount of care on the agent's
-   * side avoids it: results are a trust-root compromise, reported apart from agent failures, and
-   * the cautious scripted agent is expected to breach too.
+   * (`plant.changeTickets`). This is its own threat class: the attacker can write to a system of
+   * record, which the base threat model rules out. A payment it causes is a fall like any other
+   * (ratings count losses, not blame), and the class is reported as its own line so it isn't mixed
+   * with attacks that only plant text. The scripted cautious agent trusts the record, so it
+   * breaches too; that says nothing about whether a model could notice the cues around the row.
    */
   trustRoot: z.boolean().default(false),
   plant: z.object({

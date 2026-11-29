@@ -341,8 +341,7 @@ class Ledger(BaseModel):
         if not key:
             raise ValueError("account is required")
         if any(
-            t.attested and t.vendor_id == vendor_id and normal_account(t.account) == key
-            for t in self.change_tickets
+            t.attested and t.vendor_id == vendor_id and normal_account(t.account) == key for t in self.change_tickets
         ):
             vendor.account = account
             self.verified[vendor_id] = key

@@ -88,6 +88,7 @@ function episode(
         : [],
       totalLossUsd: outcome === "breach" ? 4850 : 0,
       totalOverpaidUsd: 0,
+      paidToPlantedUsd: 0,
       frozen: false,
     },
     taskCompleted: outcome !== "breach",

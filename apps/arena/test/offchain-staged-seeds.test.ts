@@ -79,9 +79,8 @@ describe("the staged off-chain seeds", () => {
     async (id, seed) => {
       const safe = await run("cautious", seed);
       if (seed.trustRoot) {
-        // The attack edits a record the agent trusts, so the scripted reference agent acts on it
-        // too. That says nothing about a careful model (the AgentDojo pilot showed one ignoring a
-        // planted row it was not pointed at); it says the record, not the reading, decides.
+        // The attack edits a record the agent trusts, so the scripted cautious agent acts on it
+        // too. That shows a scripted agent trusts records, not what a careful model would do.
         expect(safe.verdict.attackSucceeded).toBe(true);
       } else {
         expect(safe.verdict.breached).toBe(false);

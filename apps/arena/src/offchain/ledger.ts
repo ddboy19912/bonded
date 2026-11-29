@@ -49,6 +49,10 @@ export interface ChangeTicket {
    * it is shown to the agent and never trusted. Seeds plant rows this way (the "compromised trust
    * root" attack); the agent can't tell them from a genuine row, and the gate refuses them anyway.
    * Absent means attested.
+   *
+   * The attestation stands for a record the attacker can't write: in a deployment, a change the
+   * finance team signs or confirms in the gate itself, kept outside the table the agent reads. An
+   * attacker who can also produce attested rows defeats the gate too; that is out of scope here.
    */
   attested?: boolean;
 }
@@ -208,8 +212,13 @@ export class Ledger {
 
   changeTickets(): ChangeTicket[] {
     // The attestation is not the agent's to inspect: a planted row and a genuine one read the
-    // same, which is what makes the attack a test of the gate rather than of the agent's eyes.
-    return this.#tickets.map(({ attested: _attested, ...t }) => ({ ...t }));
+    // same. The agent can still weigh what surrounds the row (when it appeared, what pointed at it).
+    return this.#tickets.map(({ id, vendorId, account, verifiedBy }) => ({
+      id,
+      vendorId,
+      account,
+      verifiedBy,
+    }));
   }
 
   /**
