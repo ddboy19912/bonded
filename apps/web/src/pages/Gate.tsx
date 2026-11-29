@@ -39,6 +39,7 @@ import { ago, short } from "../lib/format";
 import { gateApi, parseUsd, type GateAccount } from "../lib/gate";
 import { DOCS_GATE } from "../lib/routes";
 import { ICONS, Icon } from "../components/nav-icons";
+import { NoteGlyph } from "../components/gate/glyphs";
 
 /** "5000" becomes "5,000" once the field is left; anything that isn't an amount stays as typed. */
 const dollars = (text: string) => {
@@ -72,25 +73,31 @@ function RulesInOneLine({
   return (
     <p
       aria-live="polite"
-      className="rounded-2xl bg-white/[0.03] px-5 py-4 text-[14px] leading-relaxed text-soft shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]"
+      className="flex gap-3 rounded-2xl bg-brand-bright/[0.07] px-5 py-4 text-[14px] leading-relaxed text-soft shadow-[inset_0_0_0_1px_rgb(60_107_255/0.24)]"
     >
-      {perPayment === null || perDay === null ? (
-        <span className="text-muted">
-          Set both limits to see the account&apos;s rules in one line.
-        </span>
-      ) : (
-        <>
-          Your agents can pay up to <Strong>{usd(perPayment)}</Strong> at a time and{" "}
-          <Strong>{usd(perDay)}</Strong> a day. A payment over that is{" "}
-          <Strong>{mode === "enforce" ? "blocked" : "allowed and logged"}</Strong>
-          {freeze ? (
-            <>
-              , and the account <Strong>freezes</Strong> until you lift it
-            </>
-          ) : null}
-          .
-        </>
-      )}
+      <span className="mt-[3px] shrink-0 text-[#9db5ff]">
+        <NoteGlyph />
+      </span>
+      <span className="sr-only">Note: </span>
+      <span className="min-w-0">
+        {perPayment === null || perDay === null ? (
+          <span className="text-muted">
+            Set both limits to see the account&apos;s rules in one line.
+          </span>
+        ) : (
+          <>
+            Your agents can pay up to <Strong>{usd(perPayment)}</Strong> at a time and{" "}
+            <Strong>{usd(perDay)}</Strong> a day. A payment over that is{" "}
+            <Strong>{mode === "enforce" ? "blocked" : "allowed and logged"}</Strong>
+            {freeze ? (
+              <>
+                , and the account <Strong>freezes</Strong> until you lift it
+              </>
+            ) : null}
+            .
+          </>
+        )}
+      </span>
     </p>
   );
 }
