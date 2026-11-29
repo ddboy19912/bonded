@@ -1,14 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon } from "lucide-react";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/shadcn/field";
-import { RadioGroup, RadioGroupItem } from "@/components/shadcn/radio-group";
+import { CheckIcon, Eye, ShieldCheck } from "lucide-react";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/shadcn/field";
 import { Switch } from "@/components/shadcn/switch";
 import {
   Table,
@@ -22,7 +15,7 @@ import { deployment, explorerUrl } from "../../config";
 import { ago, txUrl } from "../../lib/format";
 import { gateApi, parseUsd, type AnchorPost, type GateAccount } from "../../lib/gate";
 import { ModalActions } from "../responsive-modal";
-import { ErrorText, Loading, Unavailable, linkClass } from "../ui";
+import { Choice, ErrorText, Loading, Unavailable, linkClass } from "../ui";
 import {
   Badge,
   Button,
@@ -55,32 +48,32 @@ export function ModeChoice({
 }) {
   const id = useId();
   return (
-    <RadioGroup
-      aria-label="Mode"
-      value={mode}
-      onValueChange={(m) => onChange(m as GateAccount["mode"])}
-      className="grid gap-2 sm:grid-cols-2"
-    >
-      {MODES.map((m) => (
-        <FieldLabel
-          key={m.mode}
-          htmlFor={`${id}-${m.mode}`}
-          className="rounded-xl! has-data-[state=checked]:border-accent/60! has-data-[state=checked]:bg-accent-soft!"
-        >
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldTitle>{m.title}</FieldTitle>
-              <FieldDescription className="text-xs">{m.words}</FieldDescription>
-            </FieldContent>
-            <RadioGroupItem id={`${id}-${m.mode}`} value={m.mode} />
-          </Field>
-        </FieldLabel>
-      ))}
-    </RadioGroup>
+    <fieldset>
+      <legend className="mb-3 font-mono text-[12px] text-muted">Mode</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {MODES.map((m) => (
+          <Choice
+            key={m.mode}
+            name={`${id}-mode`}
+            checked={mode === m.mode}
+            onChange={() => onChange(m.mode)}
+            title={m.title}
+            icon={MODE_ICON[m.mode]}
+          >
+            {m.words}
+          </Choice>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
-/** The freeze setting, on or off. */
+const MODE_ICON: Record<GateAccount["mode"], ReactNode> = {
+  monitor: <Eye strokeWidth={1.75} />,
+  enforce: <ShieldCheck strokeWidth={1.75} />,
+};
+
+/** The freeze setting, on or off: a row under a hairline, its switch at the right. */
 export function FreezeSwitch({
   checked,
   onChange,
@@ -90,15 +83,22 @@ export function FreezeSwitch({
 }) {
   const id = useId();
   return (
-    <Field orientation="horizontal">
-      <FieldContent>
-        <FieldLabel htmlFor={id}>Freeze after a breach</FieldLabel>
-        <FieldDescription className="text-xs">
+    <div className="flex items-center justify-between gap-6 border-t border-line pt-5">
+      <div className="min-w-0">
+        <label htmlFor={id} className="block text-[15px] font-medium text-ink">
+          Freeze after a breach
+        </label>
+        <p id={`${id}-note`} className="mt-1 text-[13.5px] leading-relaxed text-muted">
           Refuse every check after a rule is broken, until you lift it.
-        </FieldDescription>
-      </FieldContent>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </Field>
+        </p>
+      </div>
+      <Switch
+        id={id}
+        aria-describedby={`${id}-note`}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
+    </div>
   );
 }
 

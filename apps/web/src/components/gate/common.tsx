@@ -197,7 +197,9 @@ export function TextField({
   const id = useId();
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} className="font-mono text-[12px] font-normal text-muted">
+        {label}
+      </FieldLabel>
       <div className="relative">
         <Input
           id={id}
@@ -210,10 +212,15 @@ export function TextField({
           aria-describedby={error || hint ? `${id}-note` : undefined}
           autoComplete="off"
           spellCheck={false}
-          className={cn("h-12 rounded-xl", mono && "font-mono", suffix && "pr-14")}
+          className={cn(
+            // The app's field: a faint fill, a thin edge that brightens on hover and turns blue in focus.
+            "h-12 rounded-xl border-line-strong bg-white/[0.02] px-4 text-[15px] text-ink placeholder:text-dim hover:border-white/30 focus-visible:border-brand-bright focus-visible:bg-transparent focus-visible:ring-0 dark:bg-white/[0.02]",
+            mono && "font-mono",
+            suffix && "pr-16",
+          )}
         />
         {suffix && (
-          <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-xs font-semibold text-muted">
+          <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center font-mono text-[11.5px] text-muted">
             {suffix}
           </span>
         )}

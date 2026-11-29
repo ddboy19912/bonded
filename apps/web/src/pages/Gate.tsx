@@ -113,6 +113,9 @@ function NewAccountForm({
       <FreezeSwitch checked={freeze} onChange={setFreeze} />
       <ErrorText error={action.error} />
       <ModalActions>
+        <p className="mr-auto hidden font-mono text-[11.5px] text-muted sm:block">
+          Next: its API key, shown once
+        </p>
         <Button variant="ghost" type="button" onClick={onCancel}>
           Cancel
         </Button>
@@ -138,6 +141,9 @@ function NewAccount({
     <ResponsiveModal
       open={open}
       onOpenChange={onOpenChange}
+      eyebrow="Payment gate"
+      // Room for the two limits and the two modes side by side, each on one line.
+      wide
       title={made ? "Copy your key" : "New gate account"}
       description={
         made ? undefined : "One per business or team. Your agents check every payment against it."
