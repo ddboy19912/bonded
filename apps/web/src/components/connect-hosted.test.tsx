@@ -54,6 +54,15 @@ describe("Bonded runs it", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("points a Python agent to the Agent URL template, only for a code file", () => {
+    show();
+    expect(screen.queryByRole("link", { name: "Python template" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /^Its code/ }));
+    expect(screen.getByRole("link", { name: "Python template" }).getAttribute("href")).toBe(
+      "https://github.com/ddboy19912/bonded/tree/main/examples/python-agent-url",
+    );
+  });
+
   it("shows the server's reason when a file can't run, and starts no check", async () => {
     vi.spyOn(byoaApi, "saveHostedAgent").mockRejectedValue(
       new ApiError(422, "Your file can't run: SyntaxError: unexpected token at agent.js:3:7."),

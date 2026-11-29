@@ -149,7 +149,7 @@ describe("bring your own agent, launch round: report data, vault status, health,
     const r = await get(`/self/agents/${agentId}/health`);
     expect(r.status).toBe(401);
     expect(await r.json()).toMatchObject({
-      error: "Sign in with your wallet first.",
+      error: "Sign in first.",
       code: "not-signed-in",
     });
     const bad = await body(get("/arena/runs/not-a-uuid"));

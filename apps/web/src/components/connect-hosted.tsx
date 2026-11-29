@@ -9,6 +9,7 @@ import {
   hostedModelLabel,
 } from "@bondedhq/shared";
 import { byoaApi, type HostedAgentInput, type HostedInfo } from "../lib/byoa-api";
+import { PYTHON_TEMPLATE_URL } from "../lib/snippets";
 import { ApiError } from "../lib/api";
 import { when } from "../lib/format";
 import { Field, FieldLabel } from "@/components/shadcn/field";
@@ -232,6 +233,16 @@ export function ConnectHosted({
             One JavaScript or TypeScript file. Tests your own logic, not only the prompt.
           </Choice>
         </div>
+        {kind === "code" && (
+          <p className="mt-3 text-xs leading-relaxed text-muted">
+            Written in Python? Bonded can't run it yet. Run it yourself behind an Agent URL: change
+            where it runs to "On a host like Vercel" and start from the{" "}
+            <a className={linkClass} href={PYTHON_TEMPLATE_URL} target="_blank" rel="noreferrer">
+              Python template
+            </a>
+            .
+          </p>
+        )}
       </fieldset>
 
       <ModelField value={model} onChange={setModel} />

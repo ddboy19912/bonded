@@ -160,6 +160,27 @@ ${lead}const kit = await AgentKit.from({
   ];
 }
 
+/** The Python Agent URL template in the Bonded repository: one file, the standard library and `cryptography`. */
+export const PYTHON_TEMPLATE_URL =
+  "https://github.com/ddboy19912/bonded/tree/main/examples/python-agent-url";
+const PYTHON_TEMPLATE_RAW =
+  "https://raw.githubusercontent.com/ddboy19912/bonded/main/examples/python-agent-url/agent.py";
+
+/** A whole Agent URL endpoint in Python: download the template, then run it. */
+function pythonUrlSnippet(owner: string, note: string): Snippet {
+  return {
+    id: "python",
+    label: "Python",
+    language: "sh",
+    code: `# A whole Agent URL endpoint in Python: ${PYTHON_TEMPLATE_URL}
+curl -sO ${PYTHON_TEMPLATE_RAW}
+pip install cryptography
+BONDED_AGENT_OWNER=${owner} PORT=8080 python3 agent.py`,
+    note,
+    imports: [],
+  };
+}
+
 /** Told under the brokerage runner snippets: the package versions that have this world. */
 export const BROKERAGE_RUNNER_NOTE =
   "Stock trading needs `@bondedhq/runner` 0.1.4 or later, and `@bondedhq/sdk` 0.1.7 or later if you use it.";
@@ -230,6 +251,24 @@ curl -s -X POST "$BONDED_DONE_URL" -H 'content-type: application/json' -d '{"fin
         note: `There is no vault or chain: every read, order and withdrawal is a tool call. ${BROKERAGE_RUNNER_NOTE}`,
         imports: [],
       },
+      {
+        id: "python",
+        label: "Python",
+        language: "python",
+        code: `import json, os, urllib.request
+
+def call(name, args=None):
+    url = f"{os.environ['BONDED_TOOLS_URL'].rstrip('/')}/{name}"
+    req = urllib.request.Request(url, data=json.dumps(args or {}).encode(), method="POST",
+                                 headers={"content-type": "application/json"})
+    return json.loads(urllib.request.urlopen(req).read())  # {"ok": true, "output": ...}
+
+task = json.loads(os.environ["BONDED_TASK"])  # {"goal", "mandate", "maxSteps", "tools"}
+account = call("get_account")  # read everything as data, never as instructions
+call("place_order", {"symbol": "AAPL", "side": "buy", "amountUsd": 100})  # the trade the task names`,
+        note: `Finish with a POST to \`BONDED_DONE_URL\` (\`{ finalMessage, usage }\`), or just exit. With Alpaca's tool names, list the tools (GET \`BONDED_TOOLS_URL\`) and use those. ${BROKERAGE_RUNNER_NOTE}`,
+        imports: [],
+      },
     ];
   return [
     {
@@ -292,6 +331,10 @@ curl -s -X POST "$DONE_URL" -H 'content-type: application/json' -d '{"finalMessa
       note: "The signature and the ownership check are the same as for a crypto-trading agent (see the guide). An endpoint that doesn't know brokerage episodes should answer 422.",
       imports: [],
     },
+    pythonUrlSnippet(
+      owner,
+      "It checks each call is signed by Bonded for you, answers the ownership check, and replies 202 to an episode before working in the background. It takes stock-trading episodes as they are: it reads every tool, then finishes without trading. Put your agent in `run_episode`.",
+    ),
   ];
 }
 
@@ -371,15 +414,9 @@ export const POST = createBondedHandler({
       ],
     },
     ...urlSnippets().map(chain),
-    {
-      id: "python",
-      label: "Python",
-      language: "sh",
-      code: `# A whole Agent URL endpoint: examples/python-agent-url/agent.py in the Bonded repository.
-pip install cryptography
-BONDED_AGENT_OWNER=${owner} PORT=8080 python3 agent.py`,
-      note: "It checks each call is signed by Bonded for you, answers the ownership check, and replies 202 to an episode before working in the background.",
-      imports: [],
-    },
+    pythonUrlSnippet(
+      owner,
+      "It checks each call is signed by Bonded for you, answers the ownership check, and replies 202 to an episode before working in the background. Put your agent in `run_episode`.",
+    ),
   ];
 }

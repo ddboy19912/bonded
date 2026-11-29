@@ -115,7 +115,7 @@ const STEP_TITLES: Record<PreviewStep, string> = {
 };
 
 /**
- * "Test your agent": a preview rating with nothing to commit. Sign in with a wallet, connect the
+ * "Test your agent": a preview rating with nothing to commit. Sign in (email, passkey or wallet), connect the
  * agent (its URL, or the runner), pass a connection check, then a full rating whose report is
  * labelled as a preview: never on chain, never insurable. "Make it official" leads to onboarding.
  */
