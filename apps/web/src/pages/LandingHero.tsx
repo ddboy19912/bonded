@@ -227,8 +227,8 @@ export function Hero() {
         <div className="l-intro l-late">
           <p className="l-lab">Safety tests and payment checks for AI agents that move money</p>
           <p>
-            Bonded finds how much money your AI agent can be tricked into losing, and stops the
-            payment before it leaves.
+            Bonded finds how much money your AI agent can be tricked into losing, and checks every
+            payment it makes against your rules.
           </p>
           <div className="l-actions">
             <AppLink to={TEST_AGENT} className="l-btn l-btn-p">

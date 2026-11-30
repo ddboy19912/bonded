@@ -162,7 +162,8 @@ export function BringYourAgent() {
             <CopyBlock label="Wire it into a Node agent" text="npx @bondedhq/runner init" />
           </div>
           <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
-            Then rate it from CI on every deploy, and fail the build when its score drops.{" "}
+            Then rate it from CI on every deploy, and fail the build when its score falls under your
+            minimum.{" "}
             <AppLink to="/developers" className="l-link">
               Set up CI <span aria-hidden>→</span>
             </AppLink>
