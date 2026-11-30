@@ -600,6 +600,36 @@ describe("Make it official, signed in with email or a passkey", () => {
   });
 });
 
+describe("Make it official, signed in with both email and a wallet", () => {
+  it("falls back to the wallet's session for a preview the wallet made", async () => {
+    saveAccountSession(deployment.chainId, {
+      session: "acct",
+      wallet: "0x00000000000000000000000000000000000000b2",
+      expiresAt: iso(3_600_000),
+      account: { email: "owner@example.com" },
+    });
+    saveSession(deployment.chainId, { session: "sess", wallet: WALLET, expiresAt: iso(3_600_000) });
+    // The account doesn't own it; the wallet does.
+    const fetched = vi
+      .spyOn(byoaApi, "preview")
+      .mockImplementation(async (s) =>
+        s === "sess" ? preview({ id: "p7" }) : Promise.reject(new Error("not found")),
+      );
+    const suggest = vi.spyOn(byoaApi, "suggestedMandate").mockRejectedValue(new Error("none"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={["/agents/new?preview=p7"]}>
+        <QueryClientProvider client={client}>
+          <NewAgent />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Filled in from your preview")).toBeTruthy();
+    expect(fetched.mock.calls.map((c) => c[0])).toEqual(["acct", "sess"]);
+    await waitFor(() => expect(suggest.mock.calls.map((c) => c[1])).toEqual(["acct", "sess"]));
+  });
+});
+
 describe("a mandate preset is the mandate that is submitted", () => {
   // The suggestion exactly as the API builds it (Conservative: no destinations, 1% slippage,
   // 10% drawdown), for an agent seen trading tTSLA up to 900 USD.

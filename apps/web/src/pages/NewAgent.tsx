@@ -69,7 +69,7 @@ import {
 import { DOCS_BYOA, TEST_AGENT } from "../lib/routes";
 import { codeHashError, composeHashError, normaliseCodeHash, teeUrlError } from "../lib/byoa";
 import { byoaApi, type Connection } from "../lib/byoa-api";
-import { agentUrlError, codeSourceLabel } from "../lib/connect";
+import { agentUrlError, codeSourceLabel, loadSession } from "../lib/connect";
 import { ModeChoice } from "../components/connection-setup";
 import { FrameworkQuestions, useFramework } from "../components/framework-questions";
 import { WalletHelp } from "../components/wallet-help";
@@ -154,6 +154,19 @@ const MODULE_STEPS = [
   "Register it for ratings (a signature, no gas)",
 ];
 
+/** The first session `ask` succeeds with, in order; the last refusal if none does. */
+async function firstThatWorks<T>(sessions: string[], ask: (session: string) => Promise<T>) {
+  let refused: unknown;
+  for (const session of sessions) {
+    try {
+      return await ask(session);
+    } catch (e) {
+      refused = e;
+    }
+  }
+  throw refused;
+}
+
 /**
  * Onboard an agent from the browser (docs/AGENTS.md, "What works today"): register it, create its
  * Mandate Vault, stake a bond, fund the vault, and register it for self-serve ratings.
@@ -181,11 +194,16 @@ export function NewAgent() {
   const previewId = fromState?.previewId ?? params.get("preview") ?? undefined;
   // The signed-in owner's session: an email or passkey account's first, as everywhere else, so a
   // preview made without a wallet still fills the form in after a reload and suggests its rules.
+  // The wallet's own session is tried next: a preview the wallet made isn't the account's.
   const { session } = useOwnerSession();
+  const walletSession = loadSession(deployment.chainId, user);
+  const sessions = [session, walletSession]
+    .map((x) => x?.session)
+    .filter((x, i, all): x is string => Boolean(x) && all.indexOf(x) === i);
   const fetched = useQuery({
-    queryKey: ["preview", previewId, session?.session],
-    queryFn: () => byoaApi.preview(session!.session, previewId!),
-    enabled: Boolean(previewId && !fromState && session),
+    queryKey: ["preview", previewId, ...sessions],
+    queryFn: () => firstThatWorks(sessions, (t) => byoaApi.preview(t, previewId!)),
+    enabled: Boolean(previewId && !fromState && sessions.length),
     retry: false,
   });
   const prefill = fromState ?? (fetched.data ? prefillFrom(fetched.data) : undefined);
@@ -222,9 +240,12 @@ export function NewAgent() {
   const [description, setDescription] = useState("An agent onboarded from the Bonded web app.");
   // The mandate the agent's own preview suggests: what it actually traded, with headroom.
   const suggested = useQuery({
-    queryKey: ["suggested-mandate", previewId, session?.session],
-    queryFn: () => byoaApi.suggestedMandate({ kind: "preview", id: previewId! }, session!.session),
-    enabled: Boolean(previewId && session),
+    queryKey: ["suggested-mandate", previewId, ...sessions],
+    queryFn: () =>
+      firstThatWorks(sessions, (t) =>
+        byoaApi.suggestedMandate({ kind: "preview", id: previewId! }, t),
+      ),
+    enabled: Boolean(previewId && sessions.length),
     retry: false,
   });
   const [preset, setPreset] = useState<PresetChoice>("custom");
