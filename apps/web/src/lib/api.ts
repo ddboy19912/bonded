@@ -24,10 +24,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, init);
   const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const message =
-      typeof body === "object" && body && "error" in body
-        ? String(body.error)
-        : response.statusText;
+    // With no reason in the body, the message is a fixed `request failed (<status>)`, which
+    // describeError turns into plain words (the status text is empty over HTTP/2 anyway).
+    const message = typeof body === "object" && body && "error" in body ? String(body.error) : "";
     throw new ApiError(
       response.status,
       message || `request failed (${response.status})`,

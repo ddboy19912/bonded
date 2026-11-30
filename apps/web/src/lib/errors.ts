@@ -22,6 +22,21 @@ export function isRpcUnavailable(error: unknown): boolean {
 }
 
 /** A sentence a user can act on, for any error the app shows. */
+/** The message request() gives an API answer that carried no reason of its own. */
+const BARE = /^request failed \(\d+\)$/;
+
+/**
+ * Plain words for an API refusal that gave no reason. A bare 404 is most often a route this API
+ * doesn't have yet: a page built ahead of the API it talks to (a preview deploy before its API
+ * ships).
+ */
+function bareApiError(status: number): string {
+  if (status === 404) return "This isn't available yet. Try again later.";
+  if (status === 401) return "Your sign-in has run out. Sign in again.";
+  if (status === 403) return "You don't have access to this.";
+  return "Bonded couldn't do that. Reload the page and try again.";
+}
+
 export function describeError(error: unknown): string {
   if (has(error, (e) => e.name === "UserRejectedRequestError" || e.code === 4001))
     return "You cancelled the request in your wallet. Nothing was sent.";
@@ -42,6 +57,7 @@ export function describeError(error: unknown): string {
     if (error.status === 429) return error.message;
     if (error.status >= 500)
       return "The Bonded API couldn't complete that. It may be restarting; try again in a minute.";
+    if (BARE.test(error.message)) return bareApiError(error.status);
     return error.message;
   }
   // fetch() rejects with a TypeError when the server can't be reached at all.
