@@ -129,38 +129,67 @@ export function streamAt(
 
 const SHADER = `
 precision highp float;
-uniform vec2 uRes;uniform float uTime;uniform float uFrom;uniform float uFront;uniform float uAlpha;uniform float uHold;uniform float uVault;uniform float uY;
+uniform vec2 uRes;uniform float uTime;uniform float uFrom;uniform float uFront;uniform float uAlpha;uniform float uHold;uniform float uVault;uniform float uY;uniform float uVert;uniform float uQuiet;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p*=2.03;a*=.5;}return s;}
 void main(){
-  vec2 uv=gl_FragCoord.xy/uRes;float t=uTime;float y=uv.y;float dy=abs(y-uY);
-  // Long-exposure blue light, kept off the left where the message is read.
-  float env=smoothstep(.04,.42,y)*smoothstep(.98,.6,y)*smoothstep(.1,.4,uv.x);
-  float a=fbm(vec2(uv.x*.5-t*.04,y*6.));
-  float b=fbm(vec2(uv.x*1.6-t*.2,y*48.+a*2.));
-  float c=fbm(vec2(uv.x*3.4-t*.45,y*170.));
+  vec2 uv=gl_FragCoord.xy/uRes;float t=uTime;
+  // x runs along the stream and y across it: left to right on a wide lane, top to bottom on a stack.
+  float x=mix(uv.x,1.-uv.y,uVert);float y=mix(uv.y,uv.x,uVert);float dy=abs(y-uY);
+  // Long-exposure blue light, kept off the message where it is read (the left, or the top).
+  float side=mix(smoothstep(.04,.42,y)*smoothstep(.98,.6,y),smoothstep(0.,.3,y)*smoothstep(1.,.7,y),uVert);
+  float env=side*smoothstep(uQuiet,uQuiet+mix(.3,.12,uVert),x);
+  float a=fbm(vec2(x*.5-t*.04,y*6.));
+  float b=fbm(vec2(x*1.6-t*.2,y*48.+a*2.));
+  float c=fbm(vec2(x*3.4-t*.45,y*170.));
   float v=a*.55+b*.38+c*.2;
   vec3 col=vec3(.027,.031,.039);
   col=mix(col,vec3(.06,.11,.34),smoothstep(.4,.62,v)*env);
   col=mix(col,vec3(.235,.42,1.),smoothstep(.56,.74,v)*env*.85);
   col=mix(col,vec3(.8,.86,1.),smoothstep(.7,.88,v)*env*.7);
   // The attack: an orange stream from the message to its front.
-  float o=fbm(vec2(uv.x*1.2-t*1.3,y*90.));
-  float o2=fbm(vec2(uv.x*2.6-t*2.1,y*260.));
-  float seg=smoothstep(uFrom,uFrom+.07,uv.x)*smoothstep(uFront,uFront-.09,uv.x);
+  float o=fbm(vec2(x*1.2-t*1.3,y*90.));
+  float o2=fbm(vec2(x*2.6-t*2.1,y*260.));
+  float seg=smoothstep(uFrom,uFrom+.07,x)*smoothstep(uFront,uFront-.09,x);
   float lane=smoothstep(.26,.03,dy);float core=smoothstep(.07,0.,dy);
   vec3 org=mix(vec3(1.,.36,.16),vec3(1.,.74,.52),core*.6);
   col=mix(col,org,clamp(smoothstep(.36,.7,o*.7+o2*.4)*lane+core*.4,0.,1.)*seg*uAlpha);
-  col+=vec3(1.,.55,.3)*smoothstep(.035,0.,abs(uv.x-uFront+.012))*lane*uAlpha*.5*step(uFrom+.02,uFront);
+  col+=vec3(1.,.55,.3)*smoothstep(.035,0.,abs(x-uFront+.012))*lane*uAlpha*.5*step(uFrom+.02,uFront);
   // Blocked: a blue flash where the vault stands.
-  col+=vec3(.3,.45,1.)*uHold*smoothstep(.1,0.,abs(uv.x-uVault))*smoothstep(.45,0.,dy)*.8;
+  col+=vec3(.3,.45,1.)*uHold*smoothstep(.1,0.,abs(x-uVault))*smoothstep(.45,0.,dy)*.8;
   col+=(hash(gl_FragCoord.xy+fract(t)*57.)-.5)*.02;
   gl_FragColor=vec4(col,1.);
 }`;
 
 /** The stream's height in the lane, from the top. Matches --l-lane-y in landing.css. */
 const LANE_Y = 0.44;
+
+/** Below this width the lane is a stack (landing.css), so the stream runs down it, not across. */
+const STACKED = "(max-width: 900px)";
+const stacked = () => typeof matchMedia !== "undefined" && matchMedia(STACKED).matches;
+
+/**
+ * Where `selector` sits in the lane, as a fraction of its length: across it on a wide lane, down it
+ * on a stack. `edge` is the side the stream leaves from (the message's right, or its bottom).
+ */
+export function along(
+  lane: HTMLElement | null,
+  selector: string,
+  edge: "end" | "middle",
+  fallback: number,
+) {
+  const el = lane?.querySelector(selector);
+  if (!lane || !el) return fallback;
+  const box = lane.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (stacked()) {
+    if (box.height === 0) return fallback;
+    return ((edge === "end" ? r.bottom : r.top + r.height / 2) - box.top) / box.height;
+  }
+  if (box.width === 0) return fallback;
+  return ((edge === "end" ? r.right : r.left + r.width / 2) - box.left) / box.width;
+}
 
 /** Draw this often, at most, while no attack is running: the light still drifts, at half the cost. */
 const IDLE_FRAME_MS = 33;
@@ -241,7 +270,11 @@ function useStream(
       hold: uniform("uHold"),
       vault: uniform("uVault"),
       y: uniform("uY"),
+      vert: uniform("uVert"),
+      quiet: uniform("uQuiet"),
     };
+    // Which way the stream runs, and where the blue light starts, so the message stays readable.
+    const layout = { vert: false, quiet: 0.1 };
     box.appendChild(cv);
 
     const size = () => {
@@ -249,6 +282,8 @@ function useStream(
       cv.width = Math.max(1, Math.round(cv.clientWidth * dpr));
       cv.height = Math.max(1, Math.round(cv.clientHeight * dpr));
       gl.viewport(0, 0, cv.width, cv.height);
+      layout.vert = stacked();
+      layout.quiet = layout.vert ? along(box.parentElement, ".l-plant", "end", 0.2) : 0.1;
     };
     size();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(size);
@@ -278,7 +313,9 @@ function useStream(
       gl.uniform1f(u.alpha, s.alpha);
       gl.uniform1f(u.hold, s.hold);
       gl.uniform1f(u.vault, current?.vault ?? 0.86);
-      gl.uniform1f(u.y, 1 - LANE_Y);
+      gl.uniform1f(u.y, layout.vert ? 0.5 : 1 - LANE_Y);
+      gl.uniform1f(u.vert, layout.vert ? 1 : 0);
+      gl.uniform1f(u.quiet, layout.quiet);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     });
     // Lost (the GPU reset, or too many contexts): stop, and leave the plain ground.
@@ -366,22 +403,13 @@ export function AttackDemo() {
         setPhase(LAST_PHASE);
         return;
       }
-      // Where the stream runs, read from the layout. On a narrow screen the lane is a stack, so the
-      // stream simply crosses it.
-      const box = lane.current?.getBoundingClientRect();
-      const wide = !!box && box.width > 900;
-      const across = (selector: string, side: "right" | "middle", fallback: number) => {
-        const el = lane.current?.querySelector(selector);
-        if (!wide || !el) return fallback;
-        const r = el.getBoundingClientRect();
-        return ((side === "right" ? r.right : r.left + r.width / 2) - box.left) / box.width;
-      };
+      // Where the stream runs, read from the layout: across a wide lane, down a stacked one.
       run.current = {
         startedAt: performance.now(),
         blocked: nextMode === "enforce",
-        from: across(".l-plant", "right", 0),
-        agent: across(".l-agent", "middle", 0.5),
-        vault: across(".l-vault", "middle", 1),
+        from: along(lane.current, ".l-plant", "end", 0),
+        agent: along(lane.current, ".l-agent", "middle", 0.5),
+        vault: along(lane.current, ".l-vault", "middle", 1),
       };
       setPhase(0);
       setRunId((r) => r + 1);

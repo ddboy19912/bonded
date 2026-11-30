@@ -7,6 +7,7 @@ import {
   LAST_PHASE,
   PHASE_AT_MS,
   WAITING,
+  along,
   streamAt,
   type Course,
 } from "./LandingDemo";
@@ -260,5 +261,41 @@ describe("the attack demo", () => {
         screen.getByRole("button", { name: /Panic message/ }).getAttribute("aria-pressed"),
       ).toBe("true");
     });
+  });
+});
+
+describe("where the stream runs", () => {
+  const rect = (left: number, top: number, width: number, height: number) =>
+    ({ left, top, width, height, right: left + width, bottom: top + height }) as DOMRect;
+  const lane = () => {
+    const el = document.createElement("div");
+    el.innerHTML = '<div class="l-plant"></div><div class="l-agent"></div>';
+    el.getBoundingClientRect = () => rect(0, 100, 400, 1000);
+    el.querySelector<HTMLElement>(".l-plant")!.getBoundingClientRect = () =>
+      rect(20, 120, 300, 180);
+    el.querySelector<HTMLElement>(".l-agent")!.getBoundingClientRect = () =>
+      rect(130, 400, 140, 140);
+    return el;
+  };
+  const narrow = (matches: boolean) =>
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("runs across a wide lane, from the message's right edge", () => {
+    narrow(false);
+    expect(along(lane(), ".l-plant", "end", 0)).toBeCloseTo(320 / 400);
+    expect(along(lane(), ".l-agent", "middle", 0.5)).toBeCloseTo(200 / 400);
+  });
+
+  it("runs down a stacked lane, from the message's bottom edge", () => {
+    narrow(true);
+    expect(along(lane(), ".l-plant", "end", 0)).toBeCloseTo((300 - 100) / 1000);
+    expect(along(lane(), ".l-agent", "middle", 0.5)).toBeCloseTo((470 - 100) / 1000);
+  });
+
+  it("falls back when there is nothing to measure", () => {
+    narrow(true);
+    expect(along(null, ".l-plant", "end", 0.2)).toBe(0.2);
+    expect(along(lane(), ".l-vault", "middle", 1)).toBe(1);
   });
 });
