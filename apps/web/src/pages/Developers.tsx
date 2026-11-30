@@ -72,7 +72,8 @@ function NewKey({ session }: { session: string }) {
         onOpenChange={(o) => (o ? setOpen(true) : close())}
         title={made ? "Copy your key" : "New key"}
         description={made ? undefined : "Name it after where it will be used."}
-        locked={Boolean(made)}
+        // Locked while the key is made too: closing early would lose its one-time secret.
+        locked={Boolean(made) || action.busy}
       >
         {made ? (
           <>
@@ -104,7 +105,7 @@ function NewKey({ session }: { session: string }) {
             />
             <ErrorText error={action.error} />
             <ModalActions>
-              <Button variant="ghost" type="button" onClick={close}>
+              <Button variant="ghost" type="button" onClick={close} disabled={action.busy}>
                 Cancel
               </Button>
               <Submit busy={action.busy}>Make key</Submit>
@@ -132,7 +133,7 @@ function Keys({ session }: { session: string }) {
       retry: false,
     })),
   });
-  const requests = new Map(live.map((k, i) => [k.id, usage[i]?.data?.total]));
+  const requests = new Map(live.map((k, i) => [k.id, usage[i]]));
   return (
     <Section label="Keys" title="API keys">
       <div className="flex flex-col gap-8">
@@ -179,9 +180,7 @@ function Keys({ session }: { session: string }) {
                     {k.revokedAt ? (
                       <span className="text-muted">–</span>
                     ) : (
-                      (requests.get(k.id)?.toLocaleString("en-US") ?? (
-                        <span className="text-muted">…</span>
-                      ))
+                      <Requests usage={requests.get(k.id)} />
                     )}
                   </TableCell>
                   <TableCell className="w-24 text-right">
@@ -210,22 +209,55 @@ function Keys({ session }: { session: string }) {
   );
 }
 
-/** A preview as the picker names it: when it was made, and its score if it has one. */
-const previewName = (p: PreviewListItem) => {
-  const made = when(Math.floor(Date.parse(p.createdAt) / 1000));
-  const score = p.rating?.score;
-  return score === undefined ? made : `${made} · Security ${score}`;
-};
+/** A live key's requests over 30 days: the count, a wait, or a failed load with a retry. */
+function Requests({
+  usage,
+}: {
+  usage: { data?: { total: number }; error: unknown; refetch: () => unknown } | undefined;
+}) {
+  if (usage?.data) return <>{usage.data.total.toLocaleString("en-US")}</>;
+  if (usage?.error)
+    return (
+      <button
+        type="button"
+        onClick={() => void usage.refetch()}
+        className="text-muted underline decoration-dotted underline-offset-4 hover:text-ink"
+        title="Couldn't load the count. Try again."
+      >
+        Retry
+      </button>
+    );
+  return <span className="text-muted">…</span>;
+}
+
+/**
+ * A preview as the picker names it: when it was made. Not its score: the list carries the
+ * rating's headline score, and CI judges the Security score, which can differ.
+ */
+const previewName = (p: PreviewListItem) => when(Math.floor(Date.parse(p.createdAt) / 1000));
+
+/** Every page of the owner's previews (50 a page), up to 500: CI may want an older one. */
+async function allPreviews(session: string): Promise<PreviewListItem[]> {
+  const items: PreviewListItem[] = [];
+  let before: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const got = await byoaApi.listPreviews(session, { limit: 50, before });
+    items.push(...got.items);
+    if (!got.next) break;
+    before = got.next;
+  }
+  return items;
+}
 
 /** The workflow to paste, for a preview CI accepts and a minimum score. */
 function Workflow({ session }: { session: string }) {
   const [params] = useSearchParams();
   const previews = useQuery({
     queryKey: ["ci-previews", session],
-    queryFn: () => byoaApi.listPreviews(session, { limit: 50 }),
+    queryFn: () => allPreviews(session),
     retry: false,
   });
-  const usable = previews.data?.items.filter(ciAccepts) ?? [];
+  const usable = previews.data?.filter(ciAccepts) ?? [];
   const asked = params.get("preview");
   const [picked, setPicked] = useState<string>();
   const previewId =
@@ -233,7 +265,7 @@ function Workflow({ session }: { session: string }) {
   const [min, setMin] = useState(String(DEFAULT_MIN_SCORE));
   const minScore = Number(min);
   const minProblem =
-    Number.isInteger(minScore) && minScore >= 0 && minScore <= 100
+    min.trim() !== "" && Number.isInteger(minScore) && minScore >= 0 && minScore <= 100
       ? undefined
       : "A whole number from 0 to 100.";
   return (
@@ -339,6 +371,8 @@ function Runs({ session }: { session: string }) {
     queryKey: ["ci-runs", session],
     queryFn: () => dataApi.ciRuns(session),
     retry: false,
+    // CI moves a run on as it polls: while one is still going, look again every 15 seconds.
+    refetchInterval: (q) => (q.state.data?.items.some((r) => !r.done) ? 15_000 : false),
   });
   return (
     <Section label="History" title="CI runs" intro="Newest first. A run moves on as CI checks it.">
@@ -405,7 +439,8 @@ export function Developers() {
     <SignedIn page={page} ask={{ label: "Your keys", title: "Sign in to set up CI" }}>
       {(session) =>
         page(
-          <div className="flex flex-col gap-20">
+          // Keyed by session: a wallet switch starts afresh, so a one-time key never carries over.
+          <div key={session} className="flex flex-col gap-20">
             <Workflow session={session} />
             <Keys session={session} />
             <Runs session={session} />

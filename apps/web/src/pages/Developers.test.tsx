@@ -181,9 +181,24 @@ describe("the CI and API keys page", () => {
     show();
     await workflowShown();
     expect(pageText()).toContain(`PREVIEW_ID: ${URL_NEW}`);
-    expect(screen.getByRole("combobox", { name: "Preview to rate" }).textContent).toMatch(
-      /Security 82$/,
+    // Named by date only: the list's score isn't the Security score CI judges.
+    expect(screen.getByRole("combobox", { name: "Preview to rate" }).textContent).not.toMatch(
+      /Security/,
     );
+  });
+
+  it("finds a preview CI accepts past the first page of previews", async () => {
+    vi.mocked(byoaApi.listPreviews)
+      .mockResolvedValueOnce({ items: [preview(RUNNER, { connection: "runner" })], next: RUNNER })
+      .mockResolvedValueOnce({ items: [preview(URL_OLD)], next: null });
+    signedIn();
+    show();
+    await workflowShown();
+    expect(pageText()).toContain(`PREVIEW_ID: ${URL_OLD}`);
+    expect(vi.mocked(byoaApi.listPreviews).mock.calls[1]?.[1]).toEqual({
+      limit: 50,
+      before: RUNNER,
+    });
   });
 
   it("names the restriction, and points to the test page when no preview fits", async () => {
@@ -205,6 +220,10 @@ describe("the CI and API keys page", () => {
     show();
     await workflowShown();
     fireEvent.change(screen.getByLabelText("Lowest Security score"), { target: { value: "101" } });
+    expect(screen.getByText("A whole number from 0 to 100.")).toBeTruthy();
+    expect(pageText()).not.toContain("PREVIEW_ID: ");
+    // An empty field is not a minimum of zero.
+    fireEvent.change(screen.getByLabelText("Lowest Security score"), { target: { value: " " } });
     expect(screen.getByText("A whole number from 0 to 100.")).toBeTruthy();
     expect(pageText()).not.toContain("PREVIEW_ID: ");
   });
