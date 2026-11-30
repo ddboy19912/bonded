@@ -12,17 +12,18 @@ export function Landing() {
   const page = useSectionStory<HTMLDivElement>();
   return (
     <div ref={page} className="landing">
+      {/* Test your agent, then enforce its rules; the benchmarks; on-chain cover after. */}
       <Hero />
       <WorksWith />
       <Manifesto />
       <AttackDemo />
+      <BringYourAgent />
+      <LandingGate />
+      <LandingIndex />
+      <LandingSentinel />
       <Walkthrough />
       <LiveAgents />
       <Roles />
-      <LandingIndex />
-      <LandingSentinel />
-      <LandingGate />
-      <BringYourAgent />
       <LatestPosts />
       <Faq />
       <FinalCta />
@@ -150,7 +151,7 @@ function Walkthrough() {
   return (
     <section id="how" className="l-sec l-how">
       <div className="l-how-h">
-        <p className="l-lab">How it works</p>
+        <p className="l-lab">On-chain cover</p>
         <h2>How an attack plays out</h2>
       </div>
       <ol>

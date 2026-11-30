@@ -314,11 +314,15 @@ export function SiteLayout() {
             className="mx-auto hidden items-center gap-7 font-mono text-[13px] text-muted md:flex"
             aria-label="Site"
           >
+            {/* In the page's order: test it, enforce its rules, the benchmarks, then cover. */}
             <a href="/#try" className="hover:text-ink">
               Try it
             </a>
-            <a href="/#how" className="hover:text-ink">
-              How it works
+            <a href="/#bring" className="hover:text-ink">
+              Your agent
+            </a>
+            <a href="/#gate" className="hover:text-ink">
+              Payment gate
             </a>
             <a href="/#index" className="hover:text-ink">
               Index
@@ -326,8 +330,8 @@ export function SiteLayout() {
             <a href="/#sentinel" className="hover:text-ink">
               Sentinel
             </a>
-            <a href="/#gate" className="hover:text-ink">
-              Payment gate
+            <a href="/#how" className="hover:text-ink">
+              Cover
             </a>
           </nav>
           <AppLink to={APP_HOME} className={`${buttonClass("light")} ml-auto md:ml-0`}>
