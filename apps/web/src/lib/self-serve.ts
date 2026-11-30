@@ -11,9 +11,15 @@ const now = () => Math.floor(Date.now() / 1000);
 
 /**
  * Register an agent for self-serve ratings: the owner signs the vault, design and mandate, and for
- * their own agent its declared code hash, mode and TEE.
+ * their own agent its declared code hash, mode and TEE. `session` is the signed-in owner's session,
+ * sent with "Make it official" so an email or passkey account's preview is linked too.
  */
-export async function registerForRatings(sign: Signer, agentId: string, agent: OnboardedAgent) {
+export async function registerForRatings(
+  sign: Signer,
+  agentId: string,
+  agent: OnboardedAgent,
+  session?: string,
+) {
   const timestamp = now();
   const base = {
     action: "register" as const,
@@ -31,20 +37,23 @@ export async function registerForRatings(sign: Signer, agentId: string, agent: O
     const signature = await sign({
       message: selfServeMessage({ ...base, kind: REMOTE_KIND, remote }),
     });
-    return api.registerSelfAgent({
-      agentId,
-      vault: agent.vault,
-      kind: REMOTE_KIND,
-      mandate: agent.mandate,
-      ...(remote.codeHash ? { codeHash: remote.codeHash } : {}),
-      mode: remote.mode,
-      ...(remote.connection === "url" ? { connection: "url" as const } : {}),
-      ...(agent.previewId ? { previewId: agent.previewId } : {}),
-      ...(remote.tee ? { tee: remote.tee } : {}),
-      ...protection,
-      timestamp,
-      signature,
-    });
+    return api.registerSelfAgent(
+      {
+        agentId,
+        vault: agent.vault,
+        kind: REMOTE_KIND,
+        mandate: agent.mandate,
+        ...(remote.codeHash ? { codeHash: remote.codeHash } : {}),
+        mode: remote.mode,
+        ...(remote.connection === "url" ? { connection: "url" as const } : {}),
+        ...(agent.previewId ? { previewId: agent.previewId } : {}),
+        ...(remote.tee ? { tee: remote.tee } : {}),
+        ...protection,
+        timestamp,
+        signature,
+      },
+      agent.previewId ? session : undefined,
+    );
   }
   const signature = await sign({
     message: selfServeMessage({

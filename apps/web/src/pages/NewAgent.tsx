@@ -57,6 +57,7 @@ import {
   limitError,
   mandateFieldProblems,
 } from "../lib/validate";
+import { useOwnerSession } from "../lib/owner-session";
 import { registerForRatings } from "../lib/self-serve";
 import { AllowanceWarning } from "../components/module-cover";
 import {
@@ -68,7 +69,7 @@ import {
 import { DOCS_BYOA, TEST_AGENT } from "../lib/routes";
 import { codeHashError, composeHashError, normaliseCodeHash, teeUrlError } from "../lib/byoa";
 import { byoaApi, type Connection } from "../lib/byoa-api";
-import { agentUrlError, codeSourceLabel, loadSession } from "../lib/connect";
+import { agentUrlError, codeSourceLabel } from "../lib/connect";
 import { ModeChoice } from "../components/connection-setup";
 import { FrameworkQuestions, useFramework } from "../components/framework-questions";
 import { WalletHelp } from "../components/wallet-help";
@@ -178,7 +179,9 @@ export function NewAgent() {
   const [params] = useSearchParams();
   const fromState = (location.state as { prefill?: OfficialPrefill } | null)?.prefill;
   const previewId = fromState?.previewId ?? params.get("preview") ?? undefined;
-  const session = loadSession(deployment.chainId, user);
+  // The signed-in owner's session: an email or passkey account's first, as everywhere else, so a
+  // preview made without a wallet still fills the form in after a reload and suggests its rules.
+  const { session } = useOwnerSession();
   const fetched = useQuery({
     queryKey: ["preview", previewId, session?.session],
     queryFn: () => byoaApi.preview(session!.session, previewId!),
@@ -691,15 +694,20 @@ export function NewAgent() {
       }
       if (!progress.done.includes("ratings")) {
         mark("ratings", "active");
-        await registerForRatings(signMessageAsync, progress.agentId!, {
-          vault: progress.vault!,
-          kind: progress.kind,
-          mandate: progress.mandate!,
-          ...(progress.sentinel ? { sentinel: true } : {}),
-          ...(progress.remote ? { remote: progress.remote } : {}),
-          ...(onModulePath ? { protection: "module" as const } : {}),
-          ...(progress.connect?.previewId ? { previewId: progress.connect.previewId } : {}),
-        });
+        await registerForRatings(
+          signMessageAsync,
+          progress.agentId!,
+          {
+            vault: progress.vault!,
+            kind: progress.kind,
+            mandate: progress.mandate!,
+            ...(progress.sentinel ? { sentinel: true } : {}),
+            ...(progress.remote ? { remote: progress.remote } : {}),
+            ...(onModulePath ? { protection: "module" as const } : {}),
+            ...(progress.connect?.previewId ? { previewId: progress.connect.previewId } : {}),
+          },
+          session?.session,
+        );
         finish("ratings");
       }
       saveProgress(deployment.chainId, user, null);

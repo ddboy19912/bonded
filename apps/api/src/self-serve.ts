@@ -485,9 +485,17 @@ export function selfServeRoutes(
         await db.revokeAllRunnerTokens(rowId(input.agentId));
         await db.revokeAgentUrls(rowId(input.agentId));
       }
-      // "Make it official": link the preview it came from (the signer's own only).
-      if (input.kind === REMOTE_KIND && input.previewId)
-        await db.linkPreviewUpgrade(input.previewId, who, rowId(input.agentId));
+      // "Make it official": link the preview it came from. It must be the signer's own, or the
+      // signed-in account's: an email or passkey account's previews belong to the account, while
+      // the agent is registered by a wallet.
+      if (input.kind === REMOTE_KIND && input.previewId) {
+        const linked = await db.linkPreviewUpgrade(input.previewId, who, rowId(input.agentId));
+        if (!linked && withSession(c)) {
+          const account = await options.wallet!(c).catch(() => undefined);
+          if (account && account !== who)
+            await db.linkPreviewUpgrade(input.previewId, account, rowId(input.agentId));
+        }
+      }
       return c.json(
         {
           registered: true,

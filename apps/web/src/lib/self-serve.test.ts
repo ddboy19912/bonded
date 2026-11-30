@@ -53,6 +53,18 @@ describe("registerForRatings, for your own agent", () => {
     );
   });
 
+  it("sends the owner's session with a preview, so an email account's preview is linked", async () => {
+    const register = vi.spyOn(api, "registerSelfAgent").mockResolvedValue({ registered: true });
+    const { sign } = signer();
+    const agent = { vault, kind: "remote" as const, mandate, remote: { mode: "tools" as const } };
+    await registerForRatings(sign, "12", { ...agent, previewId: "p1" }, "acct");
+    expect(register.mock.calls[0]![0]).toMatchObject({ previewId: "p1" });
+    expect(register.mock.calls[0]![1]).toBe("acct");
+    // Without a preview there is nothing to link: no session is sent.
+    await registerForRatings(sign, "12", agent, "acct");
+    expect(register.mock.calls[1]![1]).toBeUndefined();
+  });
+
   it("refuses to register your own agent without what it declares", async () => {
     const { sign } = signer();
     await expect(

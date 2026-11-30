@@ -1299,7 +1299,12 @@ describe("Agent URLs", () => {
 
 describe("registered agents", () => {
   const remote: RemoteAgentSpec = { mode: "tools" };
-  async function register(spec: RemoteAgentSpec, extra: Record<string, unknown> = {}) {
+  async function register(
+    spec: RemoteAgentSpec,
+    extra: Record<string, unknown> = {},
+    session?: string,
+    a = app,
+  ) {
     tick();
     const timestamp = now();
     const agentId = mine.agentId.toString();
@@ -1315,16 +1320,22 @@ describe("registered agents", () => {
         timestamp,
       }),
     });
-    return send("POST", "/self/agents", {
-      agentId,
-      vault: mine.address,
-      kind: "remote",
-      mandate: mine.mandate,
-      ...spec,
-      ...extra,
-      timestamp,
-      signature,
-    });
+    return send(
+      "POST",
+      "/self/agents",
+      {
+        agentId,
+        vault: mine.address,
+        kind: "remote",
+        mandate: mine.mandate,
+        ...spec,
+        ...extra,
+        timestamp,
+        signature,
+      },
+      session,
+      a,
+    );
   }
   async function rate() {
     tick();
@@ -1335,6 +1346,35 @@ describe("registered agents", () => {
     });
     return send("POST", `/self/agents/${agentId}/rate`, { timestamp, signature });
   }
+
+  it("Make it official links an email account's preview when the wallet registers with its session", async () => {
+    const withEmail = api({}, { showEmailCodes: true });
+    const accountSession = async (email: string) => {
+      const { code } = await bodyOf(
+        await send("POST", "/account/email/code", { email }, undefined, withEmail),
+      );
+      return (
+        await bodyOf(
+          await send("POST", "/account/email/session", { email, code }, undefined, withEmail),
+        )
+      ).session as string;
+    };
+    const mineAccount = await accountSession(`owner-${Date.now()}@example.com`);
+    const theirs = await accountSession(`other-${Date.now()}@example.com`);
+    const made = await newPreview(mineAccount, { mode: "tools" }, withEmail);
+    const linked = async () => (await pg.db.preview(made.id))?.upgradedTo ?? null;
+    // Signed by the wallet alone: the account's preview isn't the signer's, so it isn't linked.
+    expect((await register(remote, { previewId: made.id }, undefined, withEmail)).status).toBe(201);
+    expect(await linked()).toBeNull();
+    // Another account's session doesn't link it either.
+    expect((await register(remote, { previewId: made.id }, theirs, withEmail)).status).toBe(201);
+    expect(await linked()).toBeNull();
+    // With the account's own session, it is.
+    expect((await register(remote, { previewId: made.id }, mineAccount, withEmail)).status).toBe(
+      201,
+    );
+    expect(await linked()).not.toBeNull();
+  });
 
   it("register with no code hash (the runner's is used) and need a passing check to be rated", async () => {
     const session = await sessionFor();

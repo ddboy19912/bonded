@@ -15,8 +15,8 @@ import { bondedRegistryAbi, mandateVaultFactoryAbi, suggestMandate } from "@bond
 import type { OfficialPrefill } from "../components/preview-report";
 import { deployment } from "../config";
 import { byoaApi } from "../lib/byoa-api";
-import { saveSession } from "../lib/connect";
-import { iso } from "../test/byoa-fixtures";
+import { saveAccountSession, saveSession } from "../lib/connect";
+import { iso, preview } from "../test/byoa-fixtures";
 import { NewAgent } from "./NewAgent";
 
 const chain = vi.hoisted(() => ({
@@ -571,6 +571,32 @@ describe("Onboarding, the wallet side", () => {
     fireEvent.change(screen.getByLabelText("Per-trade limit"), { target: { value: "2000" } });
     closeLimits();
     expect(screen.getByRole("radio", { name: /^Custom/ })).toHaveProperty("checked", true);
+  });
+});
+
+describe("Make it official, signed in with email or a passkey", () => {
+  it("reads the account's session: a reload fills the form in again and suggests the rules", async () => {
+    // No wallet session: the preview was made by an email account.
+    saveAccountSession(deployment.chainId, {
+      session: "acct",
+      wallet: "0x00000000000000000000000000000000000000b2",
+      expiresAt: iso(3_600_000),
+      account: { email: "owner@example.com" },
+    });
+    const fetched = vi.spyOn(byoaApi, "preview").mockResolvedValue(preview({ id: "p9" }));
+    const suggest = vi.spyOn(byoaApi, "suggestedMandate").mockRejectedValue(new Error("none"));
+    // A reload: the preview id is in the address, the page's memory is gone.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={["/agents/new?preview=p9"]}>
+        <QueryClientProvider client={client}>
+          <NewAgent />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Filled in from your preview")).toBeTruthy();
+    expect(fetched).toHaveBeenCalledWith("acct", "p9");
+    expect(suggest).toHaveBeenCalledWith({ kind: "preview", id: "p9" }, "acct");
   });
 });
 
