@@ -553,24 +553,32 @@ export const api = {
   /** Whether an agent is registered for self-serve ratings (docs/AGENTS.md). */
   selfAgent: (agentId: string) => request<SelfAgentRecord>(`/self/agents/${agentId}`),
   /** Register an agent for ratings; the owner's wallet signed the request. */
-  registerSelfAgent: (input: {
-    agentId: string;
-    vault: string;
-    kind: SelfServeKind | SelfServeAgentKind;
-    mandate: unknown;
-    sentinel?: boolean;
-    protection?: "vault" | "module";
-    codeHash?: string;
-    mode?: RemoteMode;
-    connection?: "runner" | "url";
-    previewId?: string;
-    tee?: { url: string; composeHash: string };
-    timestamp: number;
-    signature: string;
-  }) =>
+  registerSelfAgent: (
+    input: {
+      agentId: string;
+      vault: string;
+      kind: SelfServeKind | SelfServeAgentKind;
+      mandate: unknown;
+      sentinel?: boolean;
+      protection?: "vault" | "module";
+      codeHash?: string;
+      mode?: RemoteMode;
+      connection?: "runner" | "url";
+      previewId?: string;
+      tee?: { url: string; composeHash: string };
+      timestamp: number;
+      signature: string;
+    },
+    session?: string,
+  ) =>
     request<{ registered: boolean }>("/self/agents", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        // An email or passkey account's session: lets "Make it official" link the account's
+        // preview to an agent the wallet registers.
+        ...(session ? { Authorization: `Bearer ${session}` } : {}),
+      },
       body: JSON.stringify(input),
     }),
   /** Ask for a rating of a self-serve agent; the owner's wallet signed the request. */
