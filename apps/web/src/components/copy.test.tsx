@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { CopyBlock } from "./copy";
+import { CopyBlock, SecretOnce } from "./copy";
 
 afterEach(cleanup);
 
@@ -33,4 +33,15 @@ it("leaves a note that is markup alone", () => {
     />,
   );
   expect(screen.queryByText("What this does")).toBeNull();
+});
+
+it("names a secret shown once above its value", () => {
+  render(
+    <SecretOnce label="Your webhook secret" value="whsec_abc">
+      Check the bonded-signature header of each call with it.
+    </SecretOnce>,
+  );
+  expect(screen.getByText("Your webhook secret")).toBeTruthy();
+  expect(screen.getByLabelText("Your webhook secret").textContent).toBe("whsec_abc");
+  expect(screen.getByText(/Shown once\./)).toBeTruthy();
 });

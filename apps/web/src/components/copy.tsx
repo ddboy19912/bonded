@@ -48,7 +48,7 @@ export function CopyBlock({
   );
 }
 
-/** A secret shown once: the value in a plain block with a copy button, a short warning under it. */
+/** A secret shown once: its name, the value in a plain block with a copy button, a short warning under it. */
 export function SecretOnce({
   label,
   value,
@@ -58,11 +58,16 @@ export function SecretOnce({
   value: string;
   children?: ReactNode;
 }) {
+  const id = useId();
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
+      {/* Named above the value, as a field is, so a secret shown inside a form says what it is. */}
+      <p id={id} className="font-mono text-[12px] text-muted">
+        {label}
+      </p>
       <div className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-sunken py-2 pr-2 pl-4">
         <code
-          aria-label={label}
+          aria-labelledby={id}
           className="min-w-0 flex-1 font-mono text-[13.5px] leading-relaxed break-all text-ink"
         >
           {value}
