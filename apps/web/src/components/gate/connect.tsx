@@ -100,9 +100,18 @@ function Connections({ account, session }: { account: GateAccount; session: stri
     retry: false,
     refetchInterval: 30_000,
   });
-  if (connections.error)
-    return <Unavailable error={connections.error} onRetry={() => void connections.refetch()} />;
-  if (!connections.data) return <Loading what="your connections" />;
+  // The heading stays whatever happens, so the column still says what it is.
+  if (connections.error || !connections.data)
+    return (
+      <section aria-label="Connections" className="flex flex-col gap-4">
+        <h2 className="h-section">Connections</h2>
+        {connections.error ? (
+          <Unavailable error={connections.error} onRetry={() => void connections.refetch()} />
+        ) : (
+          <Loading what="your connections" />
+        )}
+      </section>
+    );
   const { keys, wallets, log, cardHooks = [] } = connections.data;
   const rows: Row[] = [
     ...keys.map((k) => ({
@@ -148,7 +157,7 @@ function Connections({ account, session }: { account: GateAccount; session: stri
       : []),
   ].sort((a, b) => rank(a) - rank(b));
   return (
-    <section aria-label="Connections" className="flex flex-col gap-4 border-t border-line pt-6">
+    <section aria-label="Connections" className="flex flex-col gap-4">
       <h2 className="h-section">Connections</h2>
       <ConnectionList rows={rows.slice(0, SHOWN)} />
       {rows.length > SHOWN && (
@@ -173,9 +182,9 @@ function Connections({ account, session }: { account: GateAccount; session: stri
 /** How to connect an agent, and what's connected now. */
 export function Connect({ account, session }: { account: GateAccount; session: string }) {
   return (
-    <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-w-0 flex-col gap-12">
-        <section aria-label="Ask first" className="flex flex-col gap-4 border-t border-line pt-6">
+    <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="flex min-w-0 flex-col gap-14">
+        <section aria-label="Ask first" className="flex flex-col gap-4">
           <div>
             <h2 className="h-section">Ask first</h2>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
@@ -206,7 +215,7 @@ export function Connect({ account, session }: { account: GateAccount; session: s
             tab. Keep it on your server, and keep your own pay function away from the agent.
           </p>
         </section>
-        <section aria-label="Cards" className="flex flex-col gap-4 border-t border-line pt-6">
+        <section aria-label="Cards" className="flex flex-col gap-4">
           <div>
             <h2 className="h-section">Cards</h2>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
@@ -222,7 +231,7 @@ export function Connect({ account, session }: { account: GateAccount; session: s
             tab.
           </p>
         </section>
-        <section aria-label="Watch" className="flex flex-col gap-4 border-t border-line pt-6">
+        <section aria-label="Watch" className="flex flex-col gap-4">
           <div>
             <h2 className="h-section">Watch</h2>
             <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">

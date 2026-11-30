@@ -654,14 +654,46 @@ export function ErrorText({ error }: { error: unknown }) {
   );
 }
 
-/** A section whose data couldn't be loaded: what went wrong, and a way to try again. */
+/**
+ * A section whose data couldn't be loaded: what went wrong, and a way to try again. It keeps to its
+ * own height and width (`self-start`), so in a grid or a column it never stretches to fill.
+ */
 export function Unavailable({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const code = errorCode(error);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-breach-solid py-1 pl-4">
-      <ErrorText error={error} />
-      <Button kind="secondary" size="sm" onClick={onRetry}>
-        Try again
-      </Button>
+    <div role="alert" className="flex max-w-xl items-start gap-3.5 self-start py-1">
+      <span
+        aria-hidden
+        className="mt-px grid size-7 shrink-0 place-items-center rounded-full bg-breach/15 text-breach shadow-[inset_0_0_0_1px_rgb(255_154_128/0.3)]"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+        >
+          <path d="M12 6.5v7" />
+          <circle cx="12" cy="17.5" r="1.1" fill="currentColor" stroke="none" />
+        </svg>
+      </span>
+      <div className="flex min-w-0 flex-col items-start gap-3">
+        <p className="text-[15px] leading-relaxed text-soft">
+          {describeError(error)}
+          {code && (
+            <>
+              {" "}
+              <a className={`${linkClass} whitespace-nowrap`} href={troubleshootingUrl(code)}>
+                How to fix this<span className="sr-only"> (troubleshooting: {code})</span>
+              </a>
+            </>
+          )}
+        </p>
+        <Button kind="secondary" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      </div>
     </div>
   );
 }

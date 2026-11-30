@@ -55,8 +55,7 @@ function pick(name: string | null, invoiceMatching: boolean) {
 
 const LIST =
   "h-auto! w-full justify-start gap-7 overflow-x-auto rounded-none border-b p-0 [scrollbar-width:none]";
-const TRIGGER =
-  "h-12 flex-none rounded-md border-0 px-0.5 text-[15px] after:bottom-0! focus-visible:border-0 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none";
+const TRIGGER = "h-12 flex-none rounded-md border-0 px-0.5 text-[15px] after:bottom-0!";
 
 const BACK = { to: "/gate", label: "Payment gate" };
 
@@ -153,15 +152,19 @@ function Detail({ account, session }: { account: Account; session: string }) {
         <TabsContent value="alerts">
           <Alerts session={session} />
         </TabsContent>
-        <TabsContent value="integrations">
+        {/* Integrations' own tabs are a small switch, close under the main strip, not a second strip. */}
+        <TabsContent value="integrations" className="-mt-4">
           <Tabs
             value={integration}
             onValueChange={(t) => setParams({ tab: t }, { replace: true })}
-            className="gap-10"
+            className="gap-8"
           >
-            <TabsList variant="line" aria-label="Integrations" className={LIST}>
+            <TabsList
+              aria-label="Integrations"
+              className="max-w-full overflow-x-auto [scrollbar-width:none]"
+            >
               {INTEGRATIONS.map((t) => (
-                <TabsTrigger key={t.id} value={t.id} className={TRIGGER}>
+                <TabsTrigger key={t.id} value={t.id} className="flex-none">
                   {t.label}
                 </TabsTrigger>
               ))}
