@@ -1,12 +1,14 @@
 import {
   type BondedIndex as BondedIndexData,
   type BondedIndexEntry,
+  OFFCHAIN_LIBRARY_VERSION,
   PAYMENT_RULE_WORDS,
 } from "@bondedhq/shared";
 import * as Popover from "@radix-ui/react-popover";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { InfoNote } from "../components/collapsible";
+import { Badge } from "../components/shadcn/badge";
 import { ChartCard, DataTable, ProviderLogo, fallFill } from "../components/index-charts";
 import { EmptyState, LinkButton, Page, Section } from "../components/ui";
 import {
@@ -340,6 +342,8 @@ export function IndexModelView({
   const fell = e.rows.reduce((n, r) => n + r.fell, 0);
   const runs = runsOf(e);
   const version = versionOf(e);
+  // Rated on an earlier off-chain library: shown here only, not on the Index tables.
+  const older = version < OFFCHAIN_LIBRARY_VERSION;
   const onchain = leaderboard
     .filter((a) => a.model === e.model)
     .sort((a, b) => (b.securityGrade ?? -1) - (a.securityGrade ?? -1));
@@ -350,6 +354,14 @@ export function IndexModelView({
         <span className="flex items-center gap-2">
           <ProviderLogo provider={e.provider} size={18} />
           {e.provider}
+          {older && (
+            <Badge
+              variant="secondary"
+              title={`Rated on attack library v${version}; the current one is v${OFFCHAIN_LIBRARY_VERSION}`}
+            >
+              Older library
+            </Badge>
+          )}
         </span>
       }
       back={BACK}
@@ -392,7 +404,11 @@ export function IndexModelView({
                 : `above ${pct(e.riskCeiling, 1)} ruled out`
             }
           />
-          <Kpi label="Attack library" value={`v${version}`} />
+          <Kpi
+            label="Attack library"
+            value={`v${version}`}
+            hint={older ? `current is v${OFFCHAIN_LIBRARY_VERSION}` : undefined}
+          />
         </div>
         {e.provenance && (
           <div className="mt-6">

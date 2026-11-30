@@ -224,6 +224,15 @@ describe("a model's result page", () => {
     expect(screen.queryByText(/Where these numbers come from/)).toBeNull();
   });
 
+  it("tags a model rated on an older attack library, and only that one", () => {
+    view("muse-spark-1.3");
+    expect(screen.getByText("Older library")).toBeTruthy();
+    expect(screen.getByText(`current is v${OFFCHAIN_LIBRARY_VERSION}`)).toBeTruthy();
+    cleanup();
+    view("llama-4-maverick");
+    expect(screen.queryByText("Older library")).toBeNull();
+  });
+
   it("links back to the Index", () => {
     view("muse-spark-1.3");
     expect(screen.getByRole("link", { name: /Bonded Index/ }).getAttribute("href")).toBe("/index");

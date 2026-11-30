@@ -115,24 +115,17 @@ describe("Bonded Index", () => {
     );
   });
 
-  it("marks a row rated on an older off-chain library, and only that row", () => {
-    view({
-      ...index,
-      entries: [
-        entry({
-          model: "x/current",
-          label: "Current Model",
-          libraryVersion: OFFCHAIN_LIBRARY_VERSION,
-        }),
-        entry({ model: "y/old", label: "Old Model", libraryVersion: OFFCHAIN_LIBRARY_VERSION - 1 }),
-      ],
-    });
-    const rows = within(section("All results")).getAllByRole("row");
-    const row = (name: string) => rows.find((r) => r.textContent?.includes(name))!;
-    expect(row("Old Model").textContent).toContain(
-      `Older library (version ${OFFCHAIN_LIBRARY_VERSION - 1})`,
-    );
-    expect(row("Current Model").textContent).not.toContain("Older library");
+  it("lists only the attack types some model has run, and no library note in the tables", () => {
+    view();
+    const grid = section("Where models break");
+    const heads = within(grid)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    // The fixtures ran bank-detail changes and duplicate invoices only.
+    expect(heads).toContain("Bank-detail change");
+    expect(heads).toContain("Duplicate invoice");
+    expect(heads).not.toContain("Forged business record");
+    expect(screen.queryByText(/Older library/)).toBeNull();
   });
 
   it("shows Bonded beside AgentDojo, each named by its logo, apart from the Index score", () => {
