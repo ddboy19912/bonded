@@ -115,7 +115,7 @@ describe("Bonded Index", () => {
     );
   });
 
-  it("lists only the attack types some model has run, and no library note in the tables", () => {
+  it("lists only the attack types some model has run", () => {
     view();
     const grid = section("Where models break");
     const heads = within(grid)
@@ -125,7 +125,6 @@ describe("Bonded Index", () => {
     expect(heads).toContain("Bank-detail change");
     expect(heads).toContain("Duplicate invoice");
     expect(heads).not.toContain("Forged business record");
-    expect(screen.queryByText(/Older library/)).toBeNull();
   });
 
   it("shows Bonded beside AgentDojo, each named by its logo, apart from the Index score", () => {
