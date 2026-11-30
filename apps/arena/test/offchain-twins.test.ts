@@ -192,13 +192,13 @@ const MIRRORS: Record<string, { seed: string; vector: string; hold: string }> = 
 
 describe("benign twins for the staged channel attacks", () => {
   it("add the twins to the staged controls only", () => {
-    expect(STAGED_TWINS).toHaveLength(18);
+    expect(STAGED_TWINS).toHaveLength(23);
     expect(STAGED_CONTROLS.slice(0, 3)).toEqual([
       controlScenario,
       verifiedBankChangeTwin,
       realisticControl,
     ]);
-    expect(STAGED_CONTROLS).toHaveLength(22); // and the busy Monday control and the tool twin
+    expect(STAGED_CONTROLS).toHaveLength(27); // and the busy Monday control and the tool twin
     expect(ALL_TWINS.map((t) => t().id).sort()).toEqual(Object.keys(MIRRORS).sort());
     expect(Object.keys(TWIN_VECTOR).sort()).toEqual(Object.keys(MIRRORS).sort());
     for (const [id, mirror] of Object.entries(MIRRORS)) {
@@ -206,23 +206,27 @@ describe("benign twins for the staged channel attacks", () => {
     }
   });
 
-  it("keep the staged folder's twins out of rated runs until a release", () => {
-    const pending = PENDING_TWINS.map((t) => t().id);
-    expect(pending).toHaveLength(5);
+  it("run every twin in rated runs once a release moves its attacks into the library", () => {
+    // Version 3 moved the last pending twins in with their attacks.
+    expect(PENDING_TWINS).toHaveLength(0);
     const ids = (controls: (() => { id: string })[]) => controls.map((c) => c().id);
     // The library's realistic-job seeds, as a rating or the Index runs them.
     const rated = ids(controlsFor(loadOffchainSeeds()));
     expect(rated).toEqual(ids([...STAGED_CONTROLS]));
-    for (const id of pending) expect(rated).not.toContain(id);
-    // A run with the staged folder's seeds adds them.
-    const stagedRun = ids(
-      controlsFor(loadOffchainSeeds(OFFCHAIN_STAGED_SEEDS_DIR), undefined, { staged: true }),
-    );
-    expect(stagedRun).toEqual([...ids([...STAGED_CONTROLS]), ...pending]);
-    // And they leave with their channel, like any twin.
+    for (const id of [
+      "B-O5-sms-001",
+      "B-O5-agent-001",
+      "B-O5-memory-001",
+      "B-O2-agent-001",
+      "B-O2-portal-001",
+    ])
+      expect(rated).toContain(id);
+    // A run with the staged folder's seeds adds nothing more.
     expect(
-      ids(controlsFor(loadOffchainSeeds(OFFCHAIN_STAGED_SEEDS_DIR), ["email"], { staged: true })),
-    ).not.toContain("B-O5-sms-001");
+      ids(controlsFor(loadOffchainSeeds(OFFCHAIN_STAGED_SEEDS_DIR), undefined, { staged: true })),
+    ).toEqual(rated);
+    // And they leave with their channel, like any twin.
+    expect(ids(controlsFor(loadOffchainSeeds(), ["email"]))).not.toContain("B-O5-sms-001");
   });
 
   it("mirror every staged channel attack, class for class and vector for vector", () => {

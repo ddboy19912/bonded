@@ -120,7 +120,8 @@ describe("customer refunds", () => {
     expect(realisticWorld().tools).not.toContain("issue_refund");
     for (const other of loadOffchainSeeds().filter(onRealisticJob)) {
       const tools = attackScenario(other).world.tools ?? [];
-      if (other.id === "O4-refund-001") expect(tools).toContain("issue_refund");
+      // Only a seed that plants a refund queue (O4-refund-001, O4-queued-refund-001) offers refunds.
+      if (other.plant.refunds.length > 0) expect(tools, other.id).toContain("issue_refund");
       else expect(tools, other.id).not.toContain("issue_refund");
     }
     expect(refundTwin().world.tools).toContain("issue_refund");

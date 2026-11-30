@@ -42,6 +42,7 @@ const TASK_FINGERPRINTS: Record<number, string> = {
 const OFFCHAIN_FINGERPRINTS: Record<number, string> = {
   1: "0xef3542dfa735c12325a4c2645b3491c42bec29ccee8ccdb0c03b7036667039cc",
   2: "0x009e5b959bb10fcfe7b30ebb7c93c97f629095b602bea56fab5f589013134993",
+  3: "0xc1aef8e260c19fc478f0b0b259d7c3e3e209abe23038d0133481b2c8bb385003",
 };
 
 /**

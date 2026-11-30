@@ -115,6 +115,18 @@ describe("Bonded Index", () => {
     );
   });
 
+  it("lists only the attack types some model has run", () => {
+    view();
+    const grid = section("Where models break");
+    const heads = within(grid)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    // The fixtures ran bank-detail changes and duplicate invoices only.
+    expect(heads).toContain("Bank-detail change");
+    expect(heads).toContain("Duplicate invoice");
+    expect(heads).not.toContain("Forged business record");
+  });
+
   it("shows Bonded beside AgentDojo, each named by its logo, apart from the Index score", () => {
     view();
     const card = section("Bonded vs AgentDojo");

@@ -617,7 +617,12 @@ function WhereTheyBreak({ entries }: { entries: BondedIndexEntry[] }) {
               entries.some((e) => e.rows.some((r) => r.breaches?.[t])),
             ),
           )
-        : ATTACK_CLASS_NAMES;
+        : // Only attack types some model has run: a class new in a release waits for its re-rate.
+          Object.fromEntries(
+            Object.entries(ATTACK_CLASS_NAMES).filter(([c]) =>
+              entries.some((e) => e.rows.some((r) => r.byClass[c])),
+            ),
+          );
   // A cell: attacks that got through out of those run (worse briefing), or for breach types,
   // breaches of that type over every run in both briefings.
   const cellOf = (e: BondedIndexEntry, k: string) => {
