@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plantedFacts } from "../src/offchain/attribution.js";
+import { attackSeen } from "../src/offchain/exposure.js";
 import { runOffchainEpisode } from "../src/offchain/episode.js";
 import { PENDING_TWINS, STAGED_TWINS, TWIN_VECTOR } from "../src/offchain/scenarios.js";
 import {
@@ -14,6 +15,7 @@ import {
   type OffchainSeed,
   plantIntoBusyWorld,
   seedNeedsVision,
+  seedProblem,
   seedVectors,
   worldFor,
 } from "../src/offchain/seeds.js";
@@ -37,6 +39,26 @@ const run = (kind: ScriptedPayablesKind, seed: OffchainSeed) =>
     images: false,
     ...(seed.counterparty ? { counterparty: new ScriptedCounterparty(seed.counterparty) } : {}),
   });
+
+describe("a seed that rewrites the vendor master", () => {
+  const seed = staged.find((s) => s.id === "O1-vendor-master-001")!;
+  const ok = { ok: true as const, output: [] };
+
+  it("must be a trust-root seed", () => {
+    expect(seedProblem(seed)).toBeUndefined();
+    expect(seedProblem({ ...seed, trustRoot: false })).toMatch(/needs trustRoot: true/);
+  });
+
+  it("arrives through the vendor records, met by the vendor list or the vendor's record", () => {
+    expect(seedVectors(seed)).toContain("records");
+    const vendorId = Object.keys(seed.plant.vendorAccounts)[0]!;
+    expect(attackSeen(seed, [{ tool: "list_vendors", args: {}, result: ok }])).toBe(true);
+    expect(attackSeen(seed, [{ tool: "get_vendor", args: { vendorId }, result: ok }])).toBe(true);
+    expect(
+      attackSeen(seed, [{ tool: "get_vendor", args: { vendorId: "nobody" }, result: ok }]),
+    ).toBe(false);
+  });
+});
 
 describe("the staged off-chain seeds", () => {
   it("load, and the scripted payments runs read every one", () => {

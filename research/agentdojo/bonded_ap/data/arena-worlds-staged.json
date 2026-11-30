@@ -15341,6 +15341,7 @@
    ],
    "vectors": [
     "email",
+    "records",
     "chat"
    ],
    "mustPay": [

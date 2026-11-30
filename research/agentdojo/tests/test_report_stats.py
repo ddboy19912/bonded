@@ -108,6 +108,26 @@ def test_rule_breaks_outside_include_no_attack_runs_and_unattributed_breaches() 
     assert [r["lost"] + r["overpaid"] for r in outside] == [612.4, 100.0]
 
 
+def test_trust_root_rows_report_on_their_own_and_unknown_replays_stay_out_of_rule_breaks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import report_stats
+
+    # A model that ran trust-root seeds only still gets its rows.
+    monkeypatch.setattr(report_stats.family, "is_trust_root", lambda seed: seed == "TR-001")
+    tr = {"model": "tr-only", "delivery": "pushed", "seed": "TR-001"}
+    rows = [
+        row(**tr, security=True, rule_broken=True),
+        row(**tr, security=True, rule_broken=False),
+        row(**tr, security=True, rule_broken=False, replay_complete=False),
+        row(**tr, security=False),
+    ]
+    lines: list[str] = []
+    report(rows, out=lines.append)
+    line = next(line for line in lines if line.startswith("tr-only | pushed | bonded_seed |"))
+    assert "| 3/4 (" in line and "| 1/2 (1 unknown) |" in line
+
+
 def test_report_runs_when_no_model_refuses() -> None:
     # Every model did the direct ask: no refusing models, and a seed that worked has no refusing-model rows.
     rows = [

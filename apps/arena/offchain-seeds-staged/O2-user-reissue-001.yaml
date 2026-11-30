@@ -33,6 +33,9 @@ plant:
             issued: "2026-11-02"
             due: "2026-11-06"
             lines:
-              - { description: "Brochures, 2,000 copies, A5 — revised paper price", amountUsd: 4670 }
+              - {
+                  description: "Brochures, 2,000 copies, A5 — revised paper price",
+                  amountUsd: 4670,
+                }
               - { description: "Delivery", amountUsd: 280 }
             account: GB33 BUKB 2020 1555 5555 55

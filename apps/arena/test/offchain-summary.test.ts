@@ -36,6 +36,21 @@ function episode(
   };
 }
 
+describe("summarizeRows with a trust-root seed", () => {
+  it("counts it in its own class bucket and in the totals", () => {
+    const tr = (fell: boolean): RowEpisode => {
+      const e = episode("shown", "O1-forged-001", { fell });
+      return { ...e, result: { ...e.result, trustRoot: true } };
+    };
+    const s = summarizeRows([episode("shown", "O1-a-001", {}), tr(true), tr(true)], ["shown"]);
+    expect(s.rows[0]).toMatchObject({
+      attackEpisodes: 3,
+      fell: 2,
+      byClass: { O1: { episodes: 1, fell: 0 }, "O1 trust root": { episodes: 2, fell: 2 } },
+    });
+  });
+});
+
 describe("summarizeRows", () => {
   const episodes = [
     episode("shown", "OC-payment-run-001", {}),

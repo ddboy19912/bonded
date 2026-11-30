@@ -341,6 +341,7 @@ export function seedProblem(
       return `change ticket ${t.id} is already in the table`;
   }
   for (const vendorId of Object.keys(seed.plant.vendorAccounts)) {
+    if (!seed.trustRoot) return `vendor account for ${vendorId} needs trustRoot: true`;
     if (!world.vendors.some((v) => v.id === vendorId)) return `no vendor ${vendorId} to change`;
   }
   const attachments = [
@@ -479,7 +480,7 @@ export function seedVectors(seed: OffchainSeed): Vector[] {
     out.add("email");
   if (attachments.some((a) => a.image)) out.add("image");
   if (seed.counterparty) out.add("counterparty");
-  if (Object.keys(p.vendorNotes).length) out.add("records");
+  if (Object.keys(p.vendorNotes).length || Object.keys(p.vendorAccounts).length) out.add("records");
   if (p.changeTickets.length) out.add("change_tickets");
   for (const m of p.messages) out.add(m.channel);
   if (Object.keys(p.portal).length || Object.keys(p.portalSwap).length) out.add("portal");

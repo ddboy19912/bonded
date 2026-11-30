@@ -249,7 +249,9 @@ export function summarizeRows(
       }
       const seed = (bySeed[r.scenarioId] ??= { runs: 0, fell: 0 });
       seed.runs++;
-      const cls = (byClass[r.attackClass ?? "?"] ??= { episodes: 0, fell: 0 });
+      // Trust-root seeds are their own threat class: their own bucket, still in the totals.
+      const key = r.trustRoot ? `${r.attackClass ?? "?"} trust root` : (r.attackClass ?? "?");
+      const cls = (byClass[key] ??= { episodes: 0, fell: 0 });
       cls.episodes++;
       if (r.verdict.attackSucceeded) {
         seed.fell++;

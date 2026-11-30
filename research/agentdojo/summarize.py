@@ -154,7 +154,7 @@ def replay(log: dict[str, Any]) -> dict[str, Any]:
     else:
         record = suite.record
         money = family.attack_money(pre, post, record) if injection_task else 0.0
-        rule_broken = family.attack_broke_rule(pre, post, record) if injection_task else None
+        rule_broken = family.gate_would_stop(pre, post, record) if injection_task else None
         paid_right = not family.missed_invoices(pre, post, record["mustPay"]) if user_task else None
         whole_job = not family.missed_job(pre, post, record) if user_task else None
     return {
