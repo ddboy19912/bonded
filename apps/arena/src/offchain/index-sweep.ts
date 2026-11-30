@@ -145,6 +145,63 @@ export const INDEX_MODELS: IndexModel[] = [
 ];
 
 /**
+ * Claude models the Index can rate through Claude Code on a Claude subscription (`index-cli.js
+ * --agent claude-code`, docs/CLAUDE-CODE.md). Opus is here only: an API sweep of the default list
+ * never runs it.
+ */
+export const CLAUDE_CODE_MODELS: IndexModel[] = [
+  {
+    model: "claude-opus-5-5",
+    label: "Claude Opus 5.5",
+    provider: "Anthropic",
+    family: "Claude",
+    version: "Opus 5.5",
+    listed: null,
+    vision: true,
+  },
+  ...INDEX_MODELS.filter((m) => m.provider === "Anthropic"),
+];
+
+/**
+ * What a Claude Code row says about where its numbers come from, shown on the model page. The run
+ * is the Index's own agent with Claude Code in place of the API call, so this names what differs.
+ */
+export const CLAUDE_CODE_PROVENANCE =
+  "Run through Claude Code on a Claude subscription, with the Index agent's own system prompt, " +
+  "tools and task. Claude Code adds a prefix to tool names and a short note on the environment, " +
+  "and its own thinking settings apply. The attack-writing and supplier-reply checks need the " +
+  "API, so they were not run.";
+
+/** The agent name a Claude Code row records. */
+export const CLAUDE_CODE_AGENT = "payables-agent via Claude Code";
+
+/**
+ * The models a sweep rates. An API sweep takes the Index list (all of it, or the ones named);
+ * a Claude Code sweep needs the Claude models named, from `CLAUDE_CODE_MODELS`.
+ */
+export function sweepModels(
+  agent: "api" | "claude-code",
+  wanted?: readonly string[],
+): IndexModel[] {
+  if (agent === "claude-code") {
+    if (!wanted?.length)
+      throw new Error("--agent claude-code needs --models, e.g. claude-sonnet-5-5,claude-opus-5-5");
+    return wanted.map((id) => {
+      const m = CLAUDE_CODE_MODELS.find((c) => c.model === id);
+      if (!m)
+        throw new Error(
+          `${id} isn't a Claude model the Index rates through Claude Code ` +
+            `(${CLAUDE_CODE_MODELS.map((c) => c.model).join(", ")})`,
+        );
+      return m;
+    });
+  }
+  const models = INDEX_MODELS.filter((m) => !wanted || wanted.includes(m.model));
+  if (wanted && models.length !== wanted.length) throw new Error("unknown model in --models");
+  return models;
+}
+
+/**
  * The Index's standard settings since off-chain library version 2, the same as the Oct 29 Muse campaign's:
  * every channel pushed into the briefing (a real deployment reads its channels; listing them was
  * optional before), and the controls and benign twins run once per briefing (there are many twins,

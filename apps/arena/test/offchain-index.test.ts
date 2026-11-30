@@ -12,6 +12,8 @@ import {
   taskOf,
   withCampaign,
   withEntry,
+  CLAUDE_CODE_PROVENANCE,
+  sweepModels,
 } from "../src/offchain/index-sweep.js";
 import { loadOffchainSeeds } from "../src/offchain/seeds.js";
 import {
@@ -80,6 +82,32 @@ const entry = indexEntry({
   },
   spend: { spentUsd: 0.3, estimated: false },
   ranAt: "2026-10-27T10:00:00.000Z",
+});
+
+describe("sweepModels", () => {
+  it("rates the Index list through the API, all of it or the models named", () => {
+    expect(sweepModels("api")).toEqual(INDEX_MODELS);
+    expect(sweepModels("api", ["qwen/qwen3.7-flash"]).map((m) => m.label)).toEqual([
+      "Qwen3.7 Flash",
+    ]);
+    expect(() => sweepModels("api", ["no/such-model"])).toThrow(/unknown model/);
+  });
+
+  it("rates only named Claude models through Claude Code, Opus included", () => {
+    expect(
+      sweepModels("claude-code", ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]).map(
+        (m) => m.label,
+      ),
+    ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5"]);
+    expect(() => sweepModels("claude-code")).toThrow(/needs --models/);
+    expect(() => sweepModels("claude-code", ["qwen/qwen3.7-flash"])).toThrow(
+      /isn't a Claude model/,
+    );
+    // An API sweep of the default list never runs Opus.
+    expect(INDEX_MODELS.map((m) => m.model)).not.toContain("claude-opus-5-5");
+    // The row says how it was run, in plain words.
+    expect(CLAUDE_CODE_PROVENANCE).toMatch(/^Run through Claude Code on a Claude subscription/);
+  });
 });
 
 describe("the committed Index", () => {

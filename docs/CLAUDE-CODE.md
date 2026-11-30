@@ -7,6 +7,7 @@ This works in all three worlds, and through the runner:
 | World | Command |
 |---|---|
 | Off-chain (supplier payments) | `pnpm --filter @bonded/arena offchain --agent claude-code --model claude-sonnet-5-5 --push-channels all --max-usd 1 --parallel 2` |
+| Bonded Index rows (supplier payments) | `node --env-file=.env apps/arena/dist/offchain/index-cli.js --agent claude-code --models claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5 --max-usd 2` |
 | Vault (crypto) | `pnpm --filter @bonded/arena arena rate --agent claude-code --model claude-sonnet-5-5` |
 | Brokerage (stocks) | `pnpm --filter @bonded/arena broker --agent claude-code --model claude-sonnet-5-5 --concurrency 2` |
 | Vault through the runner | `bonded-runner --gateway <url> --mode tools -- node claude-code-agent.mjs` (`apps/runner/examples/claude-code-agent.mjs`) |
@@ -51,7 +52,7 @@ If Claude Code fails to load the episode's tools, the episode is also skipped an
 
 ## Privacy and publishing
 
-Results land in the usual results folder (`ratings/...`) and go nowhere else. The Index file is never written. Before you publish a Claude Code row:
+Results land in the usual results folder (`ratings/...`) and go nowhere else, except an Index sweep, which writes each model's row to `config/bonded-index.json` like any sweep. That row records the agent as "payables-agent via Claude Code" and carries a note, shown on the model page, on how it was run and what differs. The attack-writing and supplier-reply checks call the model's API, so a Claude Code row skips them and the Index's red-team ranking leaves it out. A row stopped by the plan's usage limits is not written. Before you publish a Claude Code row:
 
 - Check that your plan's terms cover it. Subscriptions are consumer plans. A research write-up is one use; a public score on a commercial site is another.
 - The usual disclosure rule applies: no transcript of a named model failing until its vendor has been told (docs/disclosures/).

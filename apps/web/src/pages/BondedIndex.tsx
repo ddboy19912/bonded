@@ -421,7 +421,10 @@ function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
       };
     })(),
     attacker: (() => {
-      const sorted = [...entries].sort((a, b) => draftRefusalRate(a) - draftRefusalRate(b));
+      // Only rows that ran the attack-writing check: a Claude Code row can't (it needs the API).
+      const sorted = entries
+        .filter((e) => e.attacker.drafts.attempts > 0)
+        .sort((a, b) => draftRefusalRate(a) - draftRefusalRate(b));
       return {
         subtitle: "Lower is better · how often it refused to write test attacks for red-teaming",
         bars: sorted.map((e) => ({

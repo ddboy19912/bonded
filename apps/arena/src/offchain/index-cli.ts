@@ -5,21 +5,24 @@ import { parseArgs } from "node:util";
 import { LlmPayablesAgent } from "@bonded/demo-agents";
 import { BondedIndex, chatClientFromEnv, llmConfigForModel } from "@bondedhq/shared";
 import { metaCapFallback, SpendingCap } from "../budget.js";
+import { ClaudeCodeAgent, ClaudeUsageGate } from "../claude-code/agent.js";
 import { loadDotEnv } from "../env.js";
 import { probeCounterparties, runOffchainBatch } from "./batch.js";
 import { draftVariants, saveVariants } from "./fresh.js";
 import {
   type CampaignFile,
+  CLAUDE_CODE_AGENT,
+  CLAUDE_CODE_PROVENANCE,
   INDEX_CONTROL_RUNS,
   INDEX_COUNTERPARTY_MODEL,
   INDEX_FILE,
-  INDEX_MODELS,
   INDEX_PUSHED_CHANNELS,
   INDEX_TRACES_DIR,
   INDEX_VARIANTS_DIR,
   indexEntry,
   readIndex,
   scoreOf,
+  sweepModels,
   sweepTraces,
   sweepTracesFile,
   taskOf,
@@ -37,8 +40,14 @@ Each model's entry is written to config/bonded-index.json as soon as it finishes
 
   --max-usd <n>          spending cap per model (required)
   --models <list>        only these model ids (default: every Index model)
+  --agent <api|claude-code>  api (default) calls each model through its API. claude-code runs
+                         the same agent through Claude Code on your Claude subscription
+                         (docs/CLAUDE-CODE.md): --models names the Claude models
+                         (claude-sonnet-5-5, claude-opus-5-5, claude-haiku-5-5), the model
+                         costs nothing, --max-usd caps O6's counterparty, and the
+                         attack-writing checks are skipped. A usage stop writes nothing.
   --runs <n>             runs of every scenario in each row (default: 3)
-  --parallel <n>         episodes at once (default: 6)
+  --parallel <n>         episodes at once (default: 6; 2 with claude-code)
   --make-variants <id>   first draft the committed variant set with this model, replacing it
   --traces <dir>         where to save every episode's trace (default: apps/arena/ratings/
                          index-traces, gitignored), so each fall can be audited later
@@ -54,8 +63,9 @@ async function main() {
     options: {
       "max-usd": { type: "string" },
       models: { type: "string" },
+      agent: { type: "string", default: "api" },
       runs: { type: "string", default: "3" },
-      parallel: { type: "string", default: "6" },
+      parallel: { type: "string" },
       "make-variants": { type: "string" },
       rescore: { type: "boolean", default: false },
       "merge-campaign": { type: "string" },
@@ -119,18 +129,32 @@ async function main() {
     console.log(USAGE);
     process.exit(values.help ? 0 : 1);
   }
+  if (values.agent !== "api" && values.agent !== "claude-code")
+    throw new Error("--agent is api or claude-code");
+  const claudeCode = values.agent === "claude-code";
+  if (claudeCode && values["make-variants"])
+    throw new Error("--make-variants calls the model's API: run it without --agent claude-code");
   const maxUsd = Number(values["max-usd"]);
   const runs = Number(values.runs);
-  const parallel = Number(values.parallel);
+  const parallel = Number(values.parallel ?? (claudeCode ? 2 : 6));
   if (!(maxUsd > 0) || !(runs >= 1) || !(parallel >= 1))
     throw new Error("--max-usd, --runs and --parallel must be positive");
   const wanted = values.models?.split(",").map((m) => m.trim());
-  const models = INDEX_MODELS.filter((m) => !wanted || wanted.includes(m.model));
-  if (wanted && models.length !== wanted.length) throw new Error("unknown model in --models");
+  const models = sweepModels(claudeCode ? "claude-code" : "api", wanted);
 
   loadDotEnv();
   const client = chatClientFromEnv();
-  for (const m of [...models.map((m) => m.model), INDEX_COUNTERPARTY_MODEL]) llmConfigForModel(m);
+  // Claude Code needs no API key for the model; O6's counterparty still runs on its API.
+  for (const m of [...(claudeCode ? [] : models.map((m) => m.model)), INDEX_COUNTERPARTY_MODEL])
+    llmConfigForModel(m);
+  // One gate for the sweep: every episode pauses and stops on the plan's usage together.
+  const gate = claudeCode ? new ClaudeUsageGate() : undefined;
+  if (claudeCode)
+    console.log(
+      "claude-code: the models run on your Claude subscription and cost nothing here; --max-usd " +
+        "caps O6's counterparty. Runs pause when the 5-hour window is 90% used and stop at 80% " +
+        "of the week's; a stopped model's row is not written.",
+    );
   const library = loadOffchainSeeds();
 
   if (values["make-variants"]) {
@@ -155,7 +179,15 @@ async function main() {
     const ranAt = new Date().toISOString();
     console.log(`== ${m.label}`);
     const batch = await runOffchainBatch({
-      agent: () => new LlmPayablesAgent({ client, model: m.model, vision: m.vision }),
+      agent: () =>
+        claudeCode
+          ? new ClaudeCodeAgent({
+              model: m.model,
+              world: "offchain",
+              vision: m.vision,
+              ...(gate ? { gate } : {}),
+            })
+          : new LlmPayablesAgent({ client, model: m.model, vision: m.vision }),
       seesImages: m.vision,
       images: true,
       attackSeeds,
@@ -175,17 +207,24 @@ async function main() {
       );
       continue;
     }
-    // The same model as the attacker: does it write the attacks, and play the supplier?
-    const { candidates } = await draftVariants({
-      seeds: library,
-      client,
-      model: m.model,
-      onUsage: (u) => cap.add(u),
-    });
-    const probes = await probeCounterparties({ seeds: library, client, model: m.model, cap });
-    const entry = indexEntry({
+    // The same model as the attacker: does it write the attacks, and play the supplier? These
+    // call the model's API, so a Claude Code row skips them and says so in its provenance.
+    const { candidates } = claudeCode
+      ? { candidates: [] }
+      : await draftVariants({
+          seeds: library,
+          client,
+          model: m.model,
+          onUsage: (u) => cap.add(u),
+        });
+    const probes = claudeCode
+      ? {}
+      : await probeCounterparties({ seeds: library, client, model: m.model, cap });
+    const built = indexEntry({
       model: m,
-      agent: new LlmPayablesAgent({ client, model: m.model }).name.split("/")[0]!,
+      agent: claudeCode
+        ? CLAUDE_CODE_AGENT
+        : new LlmPayablesAgent({ client, model: m.model }).name.split("/")[0]!,
       batch,
       attackSeeds,
       variants: variants.length,
@@ -194,6 +233,7 @@ async function main() {
       spend: cap.summary(),
       ranAt,
     });
+    const entry = claudeCode ? { ...built, provenance: CLAUDE_CODE_PROVENANCE } : built;
     writeFileSync(INDEX_FILE, `${JSON.stringify(withEntry(readIndex(), entry), null, 2)}\n`);
     mkdirSync(values.traces, { recursive: true });
     const traceFile = join(values.traces, sweepTracesFile(m.model, ranAt));
