@@ -225,7 +225,7 @@ export function Hero() {
       {/* The headline and the line beside it, so the line can sit level with the headline's top. */}
       <div className="l-headrow">
         <div className="l-intro l-late">
-          <p className="l-lab">Safety tests and payment checks for AI agents that move money</p>
+          <p className="l-lab">Safety ratings and payment checks for AI agents that move money</p>
           <p>
             Bonded finds how much money your AI agent can be tricked into losing, and checks every
             payment it makes against your rules.
