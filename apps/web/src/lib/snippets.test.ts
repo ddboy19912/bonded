@@ -101,8 +101,31 @@ describe("stock-trading (brokerage) snippets", () => {
     }
   });
 
+  it("has a Python tab both ways, so a Python agent isn't handed TypeScript", () => {
+    const urlPython = url.find((s) => s.id === "python")!;
+    expect(urlPython.code).toContain(
+      "curl -sO https://raw.githubusercontent.com/ddboy19912/bonded/main/examples/python-agent-url/agent.py",
+    );
+    expect(urlPython.code).toContain("BONDED_AGENT_OWNER=0xYourWallet");
+    const runnerPython = runner.find((s) => s.id === "python")!;
+    expect(runnerPython.language).toBe("python");
+    // The brokerage tools, never the vault's swap.
+    expect(runnerPython.code).toContain('call("place_order"');
+    expect(runnerPython.code).not.toContain("swap");
+  });
+
   it("leaves the crypto-trading snippets as they were", () => {
     expect(snippets("url", "tools")).toEqual(snippets("url", "tools", null, "vault"));
     expect(snippets("url", "tools")[0]!.code).toContain("async onEpisode(episode");
+  });
+});
+
+describe("the Python Agent URL template", () => {
+  it("is in the repository where the snippets download it from", () => {
+    const file = resolve(process.cwd(), "../../examples/python-agent-url/agent.py");
+    expect(existsSync(file)).toBe(true);
+    const python = snippets("url", "tools", null, "vault", "0xabc").find((s) => s.id === "python")!;
+    expect(python.code).toContain("examples/python-agent-url/agent.py");
+    expect(python.code).toContain("BONDED_AGENT_OWNER=0xabc");
   });
 });

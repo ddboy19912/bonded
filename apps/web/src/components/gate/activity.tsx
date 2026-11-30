@@ -322,7 +322,8 @@ export function Activity({
   if (!first.data) return <Loading what="decisions" />;
   if (!items.length && !filtered)
     return (
-      <EmptyState title="No checks yet">
+      // Right under the tab bar, whose line is enough.
+      <EmptyState title="No checks yet" divider={false}>
         Your agent's checks show here.{" "}
         <Link className={linkClass} to="?tab=connect">
           Connect your agent

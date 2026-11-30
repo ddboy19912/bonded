@@ -233,7 +233,7 @@ function Hooks({ account, session }: { account: GateAccount; session: string }) 
   if (hooks.error) return <Unavailable error={hooks.error} onRetry={() => void hooks.refetch()} />;
   if (!hooks.data) return <Loading what="your card providers" />;
   return (
-    <section aria-label="Card providers" className="flex flex-col gap-4 border-t border-line pt-6">
+    <section aria-label="Card providers" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <h2 className="h-section">Card providers</h2>
         <ModalButton

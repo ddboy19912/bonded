@@ -143,7 +143,7 @@ function Wallets({ account, session }: { account: GateAccount; session: string }
   if (!wallets.data || !chains.data) return <Loading what="your wallets" />;
   const available = chains.data.items;
   return (
-    <section aria-label="Wallets" className="flex flex-col gap-4 border-t border-line pt-6">
+    <section aria-label="Wallets" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <h2 className="h-section">Wallets</h2>
         {available.length > 0 && (
@@ -231,7 +231,7 @@ function Seen({ account, session }: { account: GateAccount; session: string }) {
   if (seen.error) return <Unavailable error={seen.error} onRetry={() => void seen.refetch()} />;
   if (!seen.data) return <Loading what="the payments" />;
   return (
-    <section aria-label="Payments seen" className="flex flex-col gap-4 border-t border-line pt-6">
+    <section aria-label="Payments seen" className="flex flex-col gap-4">
       <h2 className="h-section">Seen after they were paid</h2>
       {seen.data.items.length === 0 ? (
         <p className="text-[15px] text-muted">Nothing seen yet.</p>
@@ -269,7 +269,7 @@ function Seen({ account, session }: { account: GateAccount; session: string }) {
 export function Watch({ account, session }: { account: GateAccount; session: string }) {
   return (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-14">
         <Wallets account={account} session={session} />
         <Seen account={account} session={session} />
       </div>

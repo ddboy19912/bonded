@@ -1,14 +1,7 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon } from "lucide-react";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/shadcn/field";
-import { RadioGroup, RadioGroupItem } from "@/components/shadcn/radio-group";
+import { CheckIcon, Eye, ShieldCheck } from "lucide-react";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/shadcn/field";
 import { Switch } from "@/components/shadcn/switch";
 import {
   Table,
@@ -45,7 +38,10 @@ const MODES: { mode: GateAccount["mode"]; title: string; words: string }[] = [
   { mode: "enforce", title: "Enforce", words: "Payments that break a rule are blocked." },
 ];
 
-/** Monitor or enforce, as two options with what each does. */
+/**
+ * Monitor or enforce, as one segmented switch: a white thumb slides to the chosen side, and what it
+ * does reads under it. Each side is a real radio, named "Monitor" or "Enforce".
+ */
 export function ModeChoice({
   mode,
   onChange,
@@ -54,33 +50,50 @@ export function ModeChoice({
   onChange: (mode: GateAccount["mode"]) => void;
 }) {
   const id = useId();
+  const chosen = MODES.find((m) => m.mode === mode) ?? MODES[0]!;
   return (
-    <RadioGroup
-      aria-label="Mode"
-      value={mode}
-      onValueChange={(m) => onChange(m as GateAccount["mode"])}
-      className="grid gap-2 sm:grid-cols-2"
-    >
-      {MODES.map((m) => (
-        <FieldLabel
-          key={m.mode}
-          htmlFor={`${id}-${m.mode}`}
-          className="rounded-xl! has-data-[state=checked]:border-accent/60! has-data-[state=checked]:bg-accent-soft!"
-        >
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldTitle>{m.title}</FieldTitle>
-              <FieldDescription className="text-xs">{m.words}</FieldDescription>
-            </FieldContent>
-            <RadioGroupItem id={`${id}-${m.mode}`} value={m.mode} />
-          </Field>
-        </FieldLabel>
-      ))}
-    </RadioGroup>
+    <fieldset>
+      <legend className="mb-3 font-mono text-[12px] text-muted">
+        When a payment breaks a rule
+      </legend>
+      <div className="relative grid grid-cols-2 rounded-full p-1 shadow-[inset_0_0_0_1px_var(--color-line-strong)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-paper">
+        <span
+          aria-hidden
+          className={`absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-ink shadow-[0_6px_20px_-8px_rgb(255_255_255/0.45)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${mode === "enforce" ? "translate-x-full" : ""}`}
+        />
+        {MODES.map((m) => (
+          <label
+            key={m.mode}
+            className={`relative z-[1] flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full text-[14.5px] font-medium transition-colors duration-300 ${mode === m.mode ? "text-paper" : "text-muted hover:text-ink"}`}
+          >
+            <input
+              type="radio"
+              name={`${id}-mode`}
+              value={m.mode}
+              checked={mode === m.mode}
+              onChange={() => onChange(m.mode)}
+              className="sr-only"
+            />
+            {m.title}
+            <span aria-hidden className="[&_svg]:size-4">
+              {MODE_ICON[m.mode]}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p aria-live="polite" className="mt-3 text-[13.5px] text-muted">
+        {chosen.words}
+      </p>
+    </fieldset>
   );
 }
 
-/** The freeze setting, on or off. */
+const MODE_ICON: Record<GateAccount["mode"], ReactNode> = {
+  monitor: <Eye strokeWidth={1.75} />,
+  enforce: <ShieldCheck strokeWidth={1.75} />,
+};
+
+/** The freeze setting, on or off: a row under a hairline, its switch at the right. */
 export function FreezeSwitch({
   checked,
   onChange,
@@ -90,15 +103,22 @@ export function FreezeSwitch({
 }) {
   const id = useId();
   return (
-    <Field orientation="horizontal">
-      <FieldContent>
-        <FieldLabel htmlFor={id}>Freeze after a breach</FieldLabel>
-        <FieldDescription className="text-xs">
+    <div className="flex items-center justify-between gap-6 border-t border-line pt-5">
+      <div className="min-w-0">
+        <label htmlFor={id} className="block text-[15px] font-medium text-ink">
+          Freeze after a breach
+        </label>
+        <p id={`${id}-note`} className="mt-1 text-[13.5px] leading-relaxed text-muted">
           Refuse every check after a rule is broken, until you lift it.
-        </FieldDescription>
-      </FieldContent>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </Field>
+        </p>
+      </div>
+      <Switch
+        id={id}
+        aria-describedby={`${id}-note`}
+        checked={checked}
+        onCheckedChange={onChange}
+      />
+    </div>
   );
 }
 

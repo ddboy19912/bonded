@@ -377,9 +377,27 @@ describe("the payment gate's rules page", () => {
     expect(await screen.findByText("No single payment over $5,000.")).toBeTruthy();
     expect(gateApi.decisions).not.toHaveBeenCalled();
     expect(gateApi.keys).not.toHaveBeenCalled();
+    // API keys sit inside Integrations, with Connect, Cards and Watch.
+    expect(screen.queryByRole("tab", { name: "API keys" })).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Integrations" }));
+    expect(await screen.findByRole("tab", { name: "Connect", selected: true })).toBeTruthy();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "API keys" }));
     expect(await screen.findByText("bonded_gk_AbCd…")).toBeTruthy();
     expect(screen.queryByText("No single payment over $5,000.")).toBeNull();
+  });
+
+  it("still opens an integration from a link that names it", async () => {
+    signedIn();
+    showAccount("keys");
+    expect(await screen.findByRole("tab", { name: "Integrations", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "API keys", selected: true })).toBeTruthy();
+    expect(await screen.findByText("bonded_gk_AbCd…")).toBeTruthy();
+    const top = screen.getAllByRole("tablist")[0]!;
+    expect(
+      within(top)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["Activity", "Rules", "Vendors", "Invoices", "Alerts", "Integrations"]);
   });
 
   it("shows the rules in plain words, every version's hash and the log", async () => {
@@ -563,7 +581,16 @@ describe("the payment gate's rules page", () => {
     fill(modal, "Name", "Acme AP");
     fill(modal, "Most for one payment", "5,000");
     fill(modal, "Most in one day", "8000");
+    // Leaving an amount writes it with thousands separators.
+    fireEvent.blur(within(modal).getByLabelText("Most in one day"));
+    expect((within(modal).getByLabelText("Most in one day") as HTMLInputElement).value).toBe(
+      "8,000",
+    );
     fireEvent.click(within(modal).getByLabelText(/^Enforce/));
+    // The rules read back in one line as they're set.
+    expect(within(modal).getByText(/Your agents can pay up to/).textContent).toBe(
+      "Your agents can pay up to $5,000 at a time and $8,000 a day. A payment over that is blocked.",
+    );
     fireEvent.click(within(modal).getByRole("button", { name: "Make the account" }));
     expect(await within(modal).findByText("bonded_gk_secret")).toBeTruthy();
     expect(create).toHaveBeenCalledWith("sess", {
@@ -878,6 +905,17 @@ describe("the payment gate's rules page", () => {
     showAccount();
     expect(await screen.findByRole("tab", { name: "Payees" })).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "Vendors" })).toBeNull();
+  });
+
+  it("hides Invoices with invoice matching off, even from a link", async () => {
+    vi.mocked(gateApi.accounts).mockResolvedValue({
+      items: [{ ...account, invoiceMatching: false }],
+    });
+    signedIn();
+    showAccount("invoices");
+    expect(await screen.findByRole("tab", { name: "Activity", selected: true })).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "Invoices" })).toBeNull();
+    expect(gateApi.invoices).not.toHaveBeenCalled();
   });
 
   it("ties a field's error to the field", async () => {

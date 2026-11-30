@@ -12,7 +12,7 @@ This page is generated from `PROBLEMS` in [packages/shared/src/problems.ts](../p
 
 **Message:** Your session has ended. Sign in again.
 
-**What to do:** Sign in with your wallet again; sessions last 12 hours.
+**What to do:** Sign in again with your email, passkey or wallet; sessions last 12 hours.
 
 ### account-email-off
 
@@ -96,7 +96,7 @@ This page is generated from `PROBLEMS` in [packages/shared/src/problems.ts](../p
 
 **Message:** You aren't signed in.
 
-**What to do:** Sign in with your wallet on the page, then try again.
+**What to do:** Sign in on the page with your email, passkey or wallet, then try again.
 
 ### sign-in-other-chain
 

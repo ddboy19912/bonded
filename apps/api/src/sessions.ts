@@ -56,7 +56,7 @@ export function sessionRoutes(
   };
   const wallet: SessionWallet = async (c) => {
     const token = bearer(c);
-    if (!token) throw new Refused(401, "Sign in with your wallet first.");
+    if (!token) throw new Refused(401, "Sign in first.");
     const session = await db.session(sha256(token), chainId);
     if (!session) throw new Refused(401, "Your session has ended. Sign in again.");
     return session.wallet;

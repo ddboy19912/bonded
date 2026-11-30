@@ -52,7 +52,7 @@ export const PROBLEMS: readonly ProblemEntry[] = [
     "session-ended",
     "sign-in",
     "Your session has ended. Sign in again.",
-    "Sign in with your wallet again; sessions last 12 hours.",
+    "Sign in again with your email, passkey or wallet; sessions last 12 hours.",
     /session has ended/i,
   ),
   // Sign-in without a wallet: email codes and passkeys (docs/ACCOUNTS.md).
@@ -151,8 +151,8 @@ export const PROBLEMS: readonly ProblemEntry[] = [
     "not-signed-in",
     "sign-in",
     "You aren't signed in.",
-    "Sign in with your wallet on the page, then try again.",
-    /aren't signed in|sign in with your wallet first|^unauthorized$/i,
+    "Sign in on the page with your email, passkey or wallet, then try again.",
+    /aren't signed in|sign in (with your wallet )?first|^unauthorized$/i,
   ),
   entry(
     "sign-in-other-chain",
