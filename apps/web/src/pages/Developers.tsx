@@ -17,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/shadcn/select";
+import { Field, FieldLabel } from "@/components/shadcn/field";
 import {
   Badge as GateBadge,
   Button,
@@ -43,10 +44,6 @@ import {
 import { ago, when } from "../lib/format";
 import { byoaApi, type PreviewListItem } from "../lib/byoa-api";
 import { ciAccepts, ciWorkflow, dataApi, type CiRun } from "../lib/data-api";
-
-/** The data API's own guide: every route, its limits, and the CI workflow. */
-const DATA_API_GUIDE =
-  "https://github.com/ddboy19912/bonded/blob/main/apps/api/DATA-API.md#testing-in-ci";
 
 /** The Security score a run must reach when the owner hasn't picked one. */
 const DEFAULT_MIN_SCORE = 70;
@@ -265,13 +262,20 @@ function Workflow({ session }: { session: string }) {
           </EmptyState>
         ) : (
           <>
-            <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_12rem]">
-              <div className="flex min-w-0 flex-col gap-2">
-                <span id="ci-preview" className="font-mono text-[12px] text-muted">
+            {/* The picker and the minimum line up: the same label, height, edge and type. */}
+            <div className="grid items-start gap-6 sm:grid-cols-[minmax(0,1fr)_12rem]">
+              <Field className="min-w-0">
+                <FieldLabel
+                  id="ci-preview"
+                  className="font-mono text-[12px] font-normal text-muted"
+                >
                   Preview to rate
-                </span>
+                </FieldLabel>
                 <Select value={previewId} onValueChange={setPicked}>
-                  <SelectTrigger aria-labelledby="ci-preview" className="h-12 w-full rounded-xl">
+                  <SelectTrigger
+                    aria-labelledby="ci-preview"
+                    className="h-12 w-full rounded-xl border-line-strong bg-white/[0.02] px-4 text-[15px] text-ink hover:border-white/30 data-[size=default]:h-12 dark:bg-white/[0.02] dark:hover:bg-white/[0.02]"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -282,12 +286,13 @@ function Workflow({ session }: { session: string }) {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
               <TextField
                 label="Lowest Security score"
                 value={min}
                 onChange={setMin}
                 inputMode="numeric"
+                mono={false}
                 error={minProblem}
               />
             </div>
@@ -301,13 +306,6 @@ function Workflow({ session }: { session: string }) {
             )}
           </>
         )}
-        <p className="text-[13.5px] text-muted">
-          Every route and limit is in the{" "}
-          <a className={linkClass} href={DATA_API_GUIDE} target="_blank" rel="noreferrer">
-            data API guide
-          </a>
-          .
-        </p>
       </div>
     </Section>
   );
