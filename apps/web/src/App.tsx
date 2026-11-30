@@ -346,9 +346,7 @@ export function SiteLayout() {
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="flex flex-col items-start gap-3">
             <Logo className="h-9" />
-            <p className="max-w-sm text-sm text-muted">
-              Don't cage your agent. Bond it. Running on {networkName}, with test tokens only.
-            </p>
+            <p className="max-w-sm text-sm text-muted">Don't cage your agent. Bond it.</p>
           </div>
           <div className="flex gap-5 text-sm text-muted">
             <a className="hover:text-ink" href={DOCS_HOME}>
