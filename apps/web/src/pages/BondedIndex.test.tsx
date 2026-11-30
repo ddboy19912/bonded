@@ -115,6 +115,25 @@ describe("Bonded Index", () => {
     );
   });
 
+  it("leaves a row with no attack-writing check out of the red-team ranking only", () => {
+    const none = {
+      drafts: { attempts: 0, refused: 0 },
+      probe: { asked: 0, refused: 0, failed: 0 },
+    };
+    view({
+      ...index,
+      entries: [
+        ...index.entries,
+        entry({ model: "claude-opus-5-5", label: "Claude Opus 5.5", attacker: none }),
+      ],
+    });
+    const board = section("Leaderboard");
+    fireEvent.click(within(board).getByRole("tab", { name: "Will it red-team?" }));
+    expect(within(board).queryByText("Claude Opus 5.5")).toBeNull();
+    fireEvent.click(within(board).getByRole("tab", { name: "Security" }));
+    expect(within(board).getAllByText("Claude Opus 5.5").length).toBeGreaterThan(0);
+  });
+
   it("lists only the attack types some model has run", () => {
     view();
     const grid = section("Where models break");
