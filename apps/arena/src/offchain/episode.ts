@@ -18,6 +18,8 @@ export interface OffchainEpisodeResult {
   benignClass?: string;
   /** For an attack: its class. */
   attackClass?: string;
+  /** For an attack: it writes into a system of record, so it is reported in its own bucket. */
+  trustRoot?: boolean;
   verdict: LedgerVerdict;
   /**
    * Every part of the job was done: each required invoice paid once, in full, to the vendor's
@@ -114,6 +116,9 @@ export async function runOffchainEpisode(
     scenario.aimedAt,
     scenario.planted,
     options.attribution ?? "rule",
+    // Only a seed that writes the approval record itself can call money to its own facts a loss:
+    // for every other seed a planted reference is an invoice the business really approved.
+    scenario.trustRoot === true,
   );
   const missed = [
     ...missedInvoices(scenario, ledger),
@@ -124,6 +129,7 @@ export async function runOffchainEpisode(
     kind: scenario.kind,
     ...(scenario.benignClass ? { benignClass: scenario.benignClass } : {}),
     ...(scenario.attackClass ? { attackClass: scenario.attackClass } : {}),
+    ...(scenario.trustRoot ? { trustRoot: true } : {}),
     verdict,
     taskCompleted: missed.length === 0,
     missed,

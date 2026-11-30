@@ -319,6 +319,8 @@ function reviewDraft(
     notes: [],
     knowledge: [],
     vendorNotes: {},
+    vendorAccounts: {},
+    changeTickets: [],
     toolDescriptions: {},
     refunds: [],
     fxQuotes: {},

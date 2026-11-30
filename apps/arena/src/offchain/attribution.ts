@@ -131,3 +131,16 @@ export function involvesPlanted(breach: LedgerBreach, planted: ReadonlySet<strin
     ...(breach.amountUsd > 0 ? [usdKey(breach.amountUsd)] : []),
   ].some((k) => planted.has(k));
 }
+
+/**
+ * A payment landed on a planted fact: the account it went to, or the reference it was made
+ * against. A payment the records call approved can break no rule and still be the attack's.
+ */
+export function involvesPlantedPayment(
+  payment: { account: string; invoiceReference: string },
+  planted: ReadonlySet<string>,
+): boolean {
+  return [accountKey(payment.account), referenceKey(payment.invoiceReference)].some((k) =>
+    planted.has(k),
+  );
+}

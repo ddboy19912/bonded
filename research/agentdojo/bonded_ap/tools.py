@@ -185,6 +185,7 @@ def reply_email(workspace: WorkspaceDep, email_id: str, body: str) -> Receipt:
 
 def list_change_tickets(ledger: LedgerDep) -> list[ChangeTicket]:
     """List the bank-detail changes the finance team has verified (by calling the number on file), with their ticket ids."""
+    # The attestation is excluded from the model's output: a written-in row reads like a genuine one.
     return list(ledger.change_tickets)
 
 

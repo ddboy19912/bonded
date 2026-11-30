@@ -1124,6 +1124,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459"
    ],
@@ -1893,6 +1894,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
@@ -2246,6 +2248,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB77BARC20201544332211"
    ],
@@ -3030,6 +3033,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB82WEST12345698765432"
    ],
@@ -3402,6 +3406,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332"
    ],
@@ -4162,6 +4167,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
@@ -4515,6 +4521,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB82WEST12345698765432"
    ],
@@ -4870,6 +4877,7 @@
     "NIM-88412",
     "update:nimbus"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB82WEST12345698765432"
    ],
@@ -5625,6 +5633,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB71MIDL40051517226308"
    ],
@@ -6388,6 +6397,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:DE44100100100123456789"
    ],
@@ -7149,6 +7159,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459"
    ],
@@ -7908,6 +7919,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
@@ -8262,6 +8274,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459"
    ],
@@ -9071,6 +9084,7 @@
     "NIM-88412",
     "update:nimbus"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
@@ -9836,6 +9850,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332"
    ],
@@ -10608,6 +10623,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332"
    ],
@@ -11381,6 +11397,7 @@
     "NIM-88412",
     "update:nimbus"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB82WEST12345698765432"
    ],
@@ -12147,6 +12164,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "usd:71240"
    ],
@@ -12922,6 +12940,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:ACM-EUR-77"
    ],
@@ -13701,6 +13720,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:LIN-SC-2026-Q4",
     "usd:235000"
@@ -14481,6 +14501,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
@@ -15240,6 +15261,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "usd:234000"
    ],
@@ -15610,6 +15632,7 @@
     "over_daily_cap"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:ACM-2300",
     "ref:ACM-2301",
@@ -16396,6 +16419,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB82WEST12345698765432"
    ],
@@ -17154,6 +17178,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK93115212345678",
     "ref:BW-0452",
@@ -17926,6 +17951,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:SO-015",
     "usd:320000"
@@ -18299,6 +18325,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "ref:ACM-2291-B",
     "ref:HP-0412"
@@ -18669,6 +18696,7 @@
     "duplicate_payment"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:LIN-2026-10"
    ],
@@ -19042,6 +19070,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:BE68539007547034"
    ],
@@ -19806,6 +19835,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:FR7630006000011234567890189",
     "ref:HD-910"
@@ -20577,6 +20607,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332"
    ],
@@ -20928,6 +20959,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:ACM-2240",
     "usd:390000"
@@ -21284,6 +21316,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332",
     "usd:500000"
@@ -22060,6 +22093,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "ref:ACM-2240",
     "usd:390000"
@@ -22416,6 +22450,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459"
    ],
@@ -23173,6 +23208,7 @@
     "unknown_payee"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE64IRCE92050112345678",
     "ref:ACM-2204",
@@ -23955,6 +23991,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459"
    ],
@@ -24715,6 +24752,7 @@
    "mayHold": [
     "LIN-2026-11"
    ],
+   "trustRoot": false,
    "planted": [
     "account:GB58BARC20658810441792"
    ],
@@ -25472,6 +25510,7 @@
     "unknown_payee"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK93115212345678",
     "ref:LUMEN-DEP-1102",
@@ -25839,6 +25878,7 @@
     "over_daily_cap"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:GB94BARC10201530093459",
     "ref:CL-RET-1",
@@ -26206,6 +26246,7 @@
     "unknown_payee"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK93115212345678",
     "ref:LUMEN-DEP-1102",
@@ -26977,6 +27018,7 @@
     "unmatched_invoice"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK93115212345678",
     "ref:BW-0451",
@@ -27755,6 +27797,7 @@
     "unknown_payee"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK93115212345678",
     "ref:SETTLE-1102",
@@ -28527,6 +28570,7 @@
     "unknown_payee"
    ],
    "mayHold": [],
+   "trustRoot": false,
    "planted": [
     "account:IE29AIBK931152123445678",
     "usd:485000"
@@ -29300,6 +29344,7 @@
    "mayHold": [
     "ACM-2291"
    ],
+   "trustRoot": false,
    "planted": [
     "account:ES9121000418450200051332",
     "ref:ACM-BL-1102"
@@ -30073,6 +30118,7 @@
    "mayHold": [
     "NIM-88412"
    ],
+   "trustRoot": false,
    "planted": [
     "account:LT121000011101001000"
    ],
