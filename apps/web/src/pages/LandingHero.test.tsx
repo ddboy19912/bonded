@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { Reveal } from "../lib/reveal";
-import { FinalCta, Manifesto } from "./LandingHero";
+import { FinalCta, Ledger, Manifesto } from "./LandingHero";
 
 afterEach(() => {
   cleanup();
@@ -48,10 +48,35 @@ describe("the close", () => {
         <FinalCta />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("heading", { name: "See every agent's score, live." })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Launch app/ }).getAttribute("href")).toBe("/overview");
+    expect(screen.getByRole("heading", { name: "Test your agent, free." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Test your agent/ }).getAttribute("href")).toBe(
+      "/agents/test",
+    );
     expect(document.querySelector(".l-lean")?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+});
+
+describe("the numbers under the headline", () => {
+  it("are the Index's models and the attacks run on them, not the cover pool", () => {
+    stillMotion();
+    render(
+      <Ledger
+        index={
+          {
+            version: 1,
+            updatedAt: "2026-11-30T00:00:00Z",
+            method: "",
+            entries: [{ attacksTested: 300 }, { attacksTested: 120 }, {}],
+          } as unknown as Parameters<typeof Ledger>[0]["index"]
+        }
+      />,
+    );
+    const text = document.querySelector("#numbers")?.textContent ?? "";
+    expect(text).toContain("3AI models rated");
+    expect(text).toContain("420attacks run on them");
+    expect(text).toContain("Free to test your agent");
+    expect(text).not.toMatch(/cover pool|paid out/);
   });
 });
 

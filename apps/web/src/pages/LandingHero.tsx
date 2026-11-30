@@ -1,12 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useReadContracts } from "wagmi";
-import { bondedRegistryAbi, coverPoolAbi } from "@bondedhq/shared";
 import { AppLink } from "../components/app-link";
-import { deployment } from "../config";
-import { totalPaid, useClaims } from "../lib/chain";
-import { usd } from "../lib/format";
+import { loadBondedIndex } from "../lib/bonded-index";
 import { useInView, useReducedMotion } from "../lib/reveal";
-import { APP_HOME, TEST_AGENT } from "../lib/routes";
+import { TEST_AGENT } from "../lib/routes";
 
 /** What the red team plants, by class: the text that runs behind the headline, each one held. */
 export const EXAMPLE_ATTACKS = [
@@ -160,49 +156,28 @@ function CountUp({
   return <b>{`${prefix}${shown.toLocaleString("en-US")}`}</b>;
 }
 
-const whole = (amount: bigint) => Number(usd(amount, 0).replace(/,/g, ""));
-
 /**
- * The three numbers under the headline, read from the chain. They are testnet figures in test
- * dollars (tUSDG), and the row says so.
+ * The numbers under the headline: what the Bonded Index has measured (the models rated, and the
+ * attacks run on them), from the published Index file. Then that testing is free.
  */
-function Ledger() {
-  const reads = useReadContracts({
-    contracts: [
-      { address: deployment.pool, abi: coverPoolAbi, functionName: "totalAssets" },
-      { address: deployment.registry, abi: bondedRegistryAbi, functionName: "totalAgents" },
-    ],
-    query: { refetchInterval: 30_000 },
-  });
-  const claims = useClaims();
-  const [pool, agents] = reads.data ?? [];
-  const paid = claims.data && totalPaid(claims.data);
+export function Ledger({
+  index = loadBondedIndex(),
+}: {
+  index?: ReturnType<typeof loadBondedIndex>;
+}) {
+  const models = index.entries.length;
+  const attacks = index.entries.reduce((n, e) => n + (e.attacksTested ?? 0), 0);
   return (
     <div id="numbers" className="l-ledger l-late">
       <span>
-        <CountUp
-          value={agents?.result !== undefined ? Number(agents.result) : undefined}
-          failed={reads.isError || agents?.status === "failure"}
-        />
-        agents registered
+        <CountUp value={models} />
+        AI models rated
       </span>
       <span>
-        <CountUp
-          value={pool?.result !== undefined ? whole(pool.result as bigint) : undefined}
-          failed={reads.isError || pool?.status === "failure"}
-          prefix="$"
-        />
-        in the cover pool
+        <CountUp value={attacks} />
+        attacks run on them
       </span>
-      <span>
-        <CountUp
-          value={paid !== undefined ? whole(paid) : undefined}
-          failed={claims.isError}
-          prefix="$"
-        />
-        paid out, zero forms
-      </span>
-      <span className="l-live">Live on testnet</span>
+      <span className="l-live">Free to test your agent</span>
     </div>
   );
 }
@@ -250,17 +225,18 @@ export function Hero() {
       {/* The headline and the line beside it, so the line can sit level with the headline's top. */}
       <div className="l-headrow">
         <div className="l-intro l-late">
-          <p className="l-lab">Safety ratings and protection for AI agents that move money</p>
+          <p className="l-lab">Safety tests and payment checks for AI agents that move money</p>
           <p>
-            Bonded measures how much money an AI agent can be tricked into losing, and stops it.
+            Bonded finds how much money your AI agent can be tricked into losing, and stops the
+            payment before it leaves.
           </p>
           <div className="l-actions">
-            <a href="#try" className="l-btn l-btn-p">
-              See how it works <span aria-hidden>↓</span>
-            </a>
-            <AppLink to={TEST_AGENT} className="l-btn l-btn-s">
+            <AppLink to={TEST_AGENT} className="l-btn l-btn-p">
               Test your agent, free
             </AppLink>
+            <a href="#try" className="l-btn l-btn-s">
+              See how it works <span aria-hidden>↓</span>
+            </a>
           </div>
         </div>
         <h1 className="l-h1" aria-label="Don't cage your agent. Bond it.">
@@ -343,15 +319,14 @@ export function FinalCta() {
         <div className="l-mq">{row}</div>
       </div>
       <div className="l-end-copy">
-        <h2>See every agent's score, live.</h2>
+        <h2>Test your agent, free.</h2>
         <p>
-          One scale for every agent, so the score can be the bar. Browse the leaderboard and the
-          Arena without signing in. Connect a wallet when you're ready to deposit, onboard an agent
-          or underwrite.
+          Sign in with your email and see what the red team can trick it into. Then set its rules in
+          the payment gate. The Index and the leaderboard are open without signing in.
         </p>
         <div className="l-actions">
-          <AppLink to={APP_HOME} className="l-btn l-btn-p">
-            Launch app <span aria-hidden>→</span>
+          <AppLink to={TEST_AGENT} className="l-btn l-btn-p">
+            Test your agent <span aria-hidden>→</span>
           </AppLink>
         </div>
       </div>

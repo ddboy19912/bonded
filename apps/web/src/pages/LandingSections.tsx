@@ -161,6 +161,12 @@ export function BringYourAgent() {
           <div className="mt-8 max-w-lg">
             <CopyBlock label="Wire it into a Node agent" text="npx @bondedhq/runner init" />
           </div>
+          <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-muted">
+            Then rate it from CI on every deploy, and fail the build when its score drops.{" "}
+            <AppLink to="/developers" className="l-link">
+              Set up CI <span aria-hidden>→</span>
+            </AppLink>
+          </p>
           <div className="l-actions">
             <AppLink to={TEST_AGENT} className="l-btn l-btn-p">
               Test your agent, free
