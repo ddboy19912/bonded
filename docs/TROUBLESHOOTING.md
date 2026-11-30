@@ -1032,7 +1032,7 @@ This page is generated from `PROBLEMS` in [packages/shared/src/problems.ts](../p
 
 ### ci-needs-agent-url
 
-**Message:** Testing in CI rates an Agent URL, and this preview connects with the runner.
+**Message:** Testing in CI rates an Agent URL, and this preview isn't connected by one.
 
 **What to do:** Make a preview that connects by Agent URL on the Test your agent page, verify the URL, then pass that preview's id.
 

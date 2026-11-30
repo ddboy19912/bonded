@@ -154,6 +154,7 @@ export function Sidebar() {
             except={["/gate/verify"]}
             extra={<Count n={own.accounts || undefined} label="your gate accounts" />}
           />
+          <Item to="/developers" icon={ICONS.ci} label="CI and API keys" />
           <Item to="/gate/verify" icon={ICONS.receipt} label="Verify a receipt" />
         </Group>
         <YoursGroup />
@@ -206,11 +207,24 @@ export function Sidebar() {
   );
 }
 
+/**
+ * A new page opens at its top. Without this, a link from low on a long page (a report's "What
+ * next") lands just as low on the next one. Only the path counts: a tab in the query string, or a
+ * link to a heading (`#…`), keeps its place.
+ */
+function useNewPageAtTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0);
+  }, [pathname]);
+}
+
 /** The signed-in app: a sidebar on wide screens, a drawer on phones, and a top bar with the wallet. */
 export function AppLayout() {
   const [open, setOpen] = useState(false);
   const { pathname, search, hash } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
+  useNewPageAtTop();
   // The app lives on app.bondedhq.xyz: a link followed inside the public site lands here.
   if (onSiteHost()) {
     window.location.replace(`${APP_ORIGIN}${pathname}${search}${hash}`);
@@ -286,6 +300,7 @@ export function AppLayout() {
 /** The public site (the landing page): a floating pill nav and a simple footer. */
 export function SiteLayout() {
   const { pathname } = useLocation();
+  useNewPageAtTop();
   // On app.bondedhq.xyz the home page is the Overview, not the landing page.
   if (onAppHost() && pathname === "/") return <Navigate to="/overview" replace />;
   return (

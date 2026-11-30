@@ -26,9 +26,12 @@ const WAYS = [
 export function SignedIn({
   page,
   children,
+  ask,
 }: {
   page: (body: ReactNode) => ReactNode;
   children: (session: string) => ReactNode;
+  /** The sign-in ask in another page's words. Without it, the gate's (with how the gate works). */
+  ask?: { label: string; title: string };
 }) {
   const owner = useOwnerSession();
   const session = owner.session?.session;
@@ -36,8 +39,8 @@ export function SignedIn({
   if (!session)
     return page(
       <Section
-        label="Your accounts"
-        title="Sign in to see your gate accounts"
+        label={ask?.label ?? "Your accounts"}
+        title={ask?.title ?? "Sign in to see your gate accounts"}
         intro="With your email, a passkey or a crypto wallet."
       >
         <SignInButton
@@ -48,15 +51,17 @@ export function SignedIn({
             error: owner.error,
           }}
         />
-        <ol className="mt-14 grid gap-x-8 gap-y-8 sm:grid-cols-3" aria-label="How the gate works">
-          {WAYS.map((w, i) => (
-            <li key={w.title} className="flex flex-col gap-3 border-t border-line pt-4">
-              <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
-              <strong className="h-section">{w.title}</strong>
-              <span className="max-w-xs text-[15px] leading-relaxed text-muted">{w.text}</span>
-            </li>
-          ))}
-        </ol>
+        {!ask && (
+          <ol className="mt-14 grid gap-x-8 gap-y-8 sm:grid-cols-3" aria-label="How the gate works">
+            {WAYS.map((w, i) => (
+              <li key={w.title} className="flex flex-col gap-3 border-t border-line pt-4">
+                <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
+                <strong className="h-section">{w.title}</strong>
+                <span className="max-w-xs text-[15px] leading-relaxed text-muted">{w.text}</span>
+              </li>
+            ))}
+          </ol>
+        )}
       </Section>,
     );
   return children(session);

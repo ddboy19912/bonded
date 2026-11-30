@@ -24,6 +24,7 @@ import { Bounties } from "./pages/Bounties";
 import { NotFound } from "./pages/NotFound";
 import { NewAgent } from "./pages/NewAgent";
 import { TestAgent } from "./pages/TestAgent";
+import { Developers } from "./pages/Developers";
 import { Agents } from "./pages/Agents";
 import { Overview } from "./pages/Overview";
 import { AttackDetail, Attacks } from "./pages/Attacks";
@@ -71,6 +72,7 @@ const router = createBrowserRouter([
       { path: "/gate", element: <Gate /> },
       { path: "/gate/verify", element: <GateVerify /> },
       { path: "/gate/:accountId", element: <GateAccount /> },
+      { path: "/developers", element: <Developers /> },
       { path: "/shared/:token", element: <SharedReport /> },
       { path: "*", element: <NotFound /> },
     ],

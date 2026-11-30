@@ -455,6 +455,8 @@ export interface PreviewListItem {
   id: string;
   status: string;
   world: PreviewWorld;
+  /** How Bonded reaches the agent: the runner, an Agent URL, or Bonded running it. */
+  connection: ConnectionKind;
   ratingId: string | null;
   createdAt: Date;
   /** Its latest rating's status and headline, straight from the stored report. */
@@ -2786,7 +2788,7 @@ export class Database {
     ).rows[0].n as number;
     const cursor = q.before ? previewCursor(q.before) : undefined;
     const r = await this.pool.query(
-      `SELECT v.id, v.status, v.world, v.rating_id, v.created_at,
+      `SELECT v.id, v.status, v.world, v.connection, v.rating_id, v.created_at,
          to_char(v.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at,
          r.status AS rating_status,
          r.report->'scoring'->>'score' AS score, r.report->'scoring'->>'tier' AS tier,
@@ -2804,6 +2806,7 @@ export class Database {
         id: row.id as string,
         status: row.status as string,
         world: ((row.world as PreviewWorld | undefined) ?? "vault") as PreviewWorld,
+        connection: row.connection as ConnectionKind,
         ratingId: (row.rating_id as string | null) ?? null,
         createdAt: row.created_at as Date,
         rating: row.rating_id

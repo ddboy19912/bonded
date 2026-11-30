@@ -95,6 +95,7 @@ URL**, give your agent its secret and verify the URL. Then pass that preview's i
 | `GET /ci/runs/:id` | Key | The run, moved on as far as it has got. Poll until `done` |
 | `GET /ci/runs/:id/report` | Key | The preview report once the rating is done (`202` before). Labelled "Preview: private, not published" |
 | `GET /ci/runs` | Key | The wallet's runs, newest first: `?limit=`, `?before=<runId>` |
+| `GET /data/ci-runs` | Session | The same list for the signed-in owner, as the app's CI and API keys page shows it. It reads runs as stored and doesn't move them on |
 
 A run's `status` is `checking`, `rating`, then `passed`, `failed` (under the minimum) or `error`
 (the check failed, a cap refused the rating, or the rating stopped; `reason` says which). `result`

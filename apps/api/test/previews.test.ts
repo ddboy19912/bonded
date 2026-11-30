@@ -582,6 +582,7 @@ describe("removing a preview", () => {
       id: preview.id,
       status: "done",
       world: "vault",
+      connection: "runner",
       ratingId,
       createdAt: expect.any(String),
       rating: { runId: ratingId, status: "done", score: 640, tier: null },

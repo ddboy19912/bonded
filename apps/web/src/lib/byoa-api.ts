@@ -244,6 +244,8 @@ export type PreviewListItem = Pick<
   PreviewRecord,
   "id" | "status" | "world" | "ratingId" | "createdAt"
 > & {
+  /** How Bonded reaches the agent (absent from an API older than the CI and API keys page). */
+  connection?: Connection;
   rating?: {
     runId: string;
     status: string;

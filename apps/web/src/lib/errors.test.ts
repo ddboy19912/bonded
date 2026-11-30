@@ -48,6 +48,14 @@ describe("describeError", () => {
     expect(describeError(rpcDown)).not.toContain("secret-key");
     expect(describeError(new TypeError("Failed to fetch"))).toMatch(/Bonded API/);
     expect(describeError(new ApiError(503, "request failed"))).toMatch(/restarting/);
+    // An answer with no reason of its own gets plain words, not "request failed (404)".
+    expect(describeError(new ApiError(404, "request failed (404)"))).toBe(
+      "This isn't available yet. Try again later.",
+    );
+    expect(describeError(new ApiError(401, "request failed (401)"))).toMatch(/Sign in again/);
+    expect(describeError(new ApiError(400, "request failed (400)"))).toMatch(/Reload the page/);
+    // A reason the API gave is kept as it is.
+    expect(describeError(new ApiError(404, "not found"))).toBe("not found");
   });
   it("keeps the API's own message for request errors", () => {
     expect(describeError(new ApiError(401, "unauthorized"))).toMatch(/operator token/);

@@ -1224,7 +1224,7 @@ export const PROBLEMS: readonly ProblemEntry[] = [
   entry(
     "ci-needs-agent-url",
     "data",
-    "Testing in CI rates an Agent URL, and this preview connects with the runner.",
+    "Testing in CI rates an Agent URL, and this preview isn't connected by one.",
     "Make a preview that connects by Agent URL on the Test your agent page, verify the URL, then pass that preview's id.",
     /testing in ci rates an agent url/i,
   ),
