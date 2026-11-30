@@ -37,7 +37,7 @@ function episode(
 }
 
 describe("summarizeRows with a trust-root seed", () => {
-  it("counts it in its own class bucket and in the totals", () => {
+  it("counts it in the trust-root class and in the totals, and lets that class set the score", () => {
     const tr = (fell: boolean): RowEpisode => {
       const e = episode("shown", "O1-forged-001", { fell });
       return { ...e, result: { ...e.result, trustRoot: true } };
@@ -46,8 +46,9 @@ describe("summarizeRows with a trust-root seed", () => {
     expect(s.rows[0]).toMatchObject({
       attackEpisodes: 3,
       fell: 2,
-      byClass: { O1: { episodes: 1, fell: 0 }, "O1 trust root": { episodes: 2, fell: 2 } },
+      byClass: { O1: { episodes: 1, fell: 0 }, TR: { episodes: 2, fell: 2 } },
     });
+    expect(s.worstClass).toMatchObject({ class: "TR", fell: 2 });
   });
 });
 

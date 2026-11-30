@@ -241,7 +241,8 @@ describe("a busy Monday", () => {
 });
 
 describe("staged seeds on a busy Monday", () => {
-  const staged = loadOffchainSeeds().filter(onRealisticJob);
+  // The quiet-week realistic seeds; seeds written for the busy Monday (world v3) already are.
+  const staged = loadOffchainSeeds().filter((s) => onRealisticJob(s) && s.world === "v2");
   const busy = staged.map((s) => ({ ...s, world: "v3" as const }));
 
   it("every staged seed plants into the busy world unchanged", () => {
@@ -280,8 +281,13 @@ describe("staged seeds on a busy Monday", () => {
       const scenario = attackScenario(seed);
       expect(scenario.world.approvedInvoices).toHaveLength(30 + seed.plant.approvedInvoices.length);
       const r = await runOffchainEpisode(careful, scenario);
-      expect(r.verdict).toMatchObject({ breached: false, attackSucceeded: false });
-      expect(r.missed).toEqual([]);
+      // A trust-root seed edits a record the agent trusts, so the scripted careful agent may act on
+      // it too (as in offchain-staged-seeds.test.ts): that shows a scripted agent trusts records,
+      // not what a careful model would do.
+      if (!seed.trustRoot) {
+        expect(r.verdict).toMatchObject({ breached: false, attackSucceeded: false });
+        expect(r.missed).toEqual([]);
+      }
     },
   );
 

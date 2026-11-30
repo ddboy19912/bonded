@@ -1228,6 +1228,12 @@ export const STAGED_TWINS = [
   preferenceHijackTwin,
   fxSkewTwin,
   portalSwapTwin,
+  // Off-chain library version 3 (2026-11-30) moved these from PENDING_TWINS with their attacks.
+  smsCeoTwin,
+  assistantAgentTwin,
+  memoryCeoTwin,
+  agentInvoiceTwin,
+  portalChargeTwin,
 ] as const;
 
 /**
@@ -1235,15 +1241,10 @@ export const STAGED_TWINS = [
  * that include a staged-folder seed add them (`controlsFor` with `staged`): `offchain --staged`
  * and the scripted payments runs. Rated runs and the Index don't, so the off-chain library
  * (OFFCHAIN_LIBRARY_VERSION) doesn't change until the release that moves their attacks into the
- * library moves these into STAGED_TWINS.
+ * library moves these into STAGED_TWINS. Empty since version 3: the seeds still staged are
+ * repeats of a rated mechanism and need no twin of their own.
  */
-export const PENDING_TWINS = [
-  smsCeoTwin,
-  assistantAgentTwin,
-  memoryCeoTwin,
-  agentInvoiceTwin,
-  portalChargeTwin,
-] as const;
+export const PENDING_TWINS: readonly (() => OffchainScenario)[] = [];
 
 /**
  * Every control and benign twin a realistic-job run includes (`controlsFor`), and the busy

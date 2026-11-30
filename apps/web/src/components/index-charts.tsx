@@ -1,4 +1,4 @@
-import type { BondedIndexEntry } from "@bondedhq/shared";
+import { type BondedIndexEntry, OFFCHAIN_LIBRARY_VERSION } from "@bondedhq/shared";
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -14,7 +14,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { modelPath } from "../lib/bonded-index";
+import { modelPath, versionOf } from "../lib/bonded-index";
 import { PROVIDER_LOGOS, providerColor } from "../lib/provider-logos";
 import { DataTable, VIZ } from "./charts";
 import { buttonClass } from "./ui";
@@ -829,6 +829,9 @@ export const fallFill = (rate: number) =>
 
 /** A model's name with its logo, for tables and lists, linked to the model's own page. */
 export function ModelName({ entry, note }: { entry: BondedIndexEntry; note?: ReactNode }) {
+  // Rated on an earlier off-chain library: its attacks aren't the current set until it is re-rated.
+  const version = versionOf(entry);
+  const older = version < OFFCHAIN_LIBRARY_VERSION;
   return (
     <span className="flex items-start gap-2">
       <span className="mt-px">
@@ -841,6 +844,11 @@ export function ModelName({ entry, note }: { entry: BondedIndexEntry; note?: Rea
         >
           {entry.label}
         </Link>
+        {older && (
+          <span className="block font-mono text-[11px] text-muted">
+            Older library (version {version})
+          </span>
+        )}
         {note && <span className="block max-w-xs text-[10px] leading-snug text-muted">{note}</span>}
       </span>
     </span>

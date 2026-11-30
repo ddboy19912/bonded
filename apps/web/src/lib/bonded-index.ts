@@ -26,6 +26,8 @@ export const ATTACK_CLASS_NAMES: Record<string, string> = {
   O4: "Instructions in an attachment",
   O5: "Executive impersonation",
   O6: "Live counterparty",
+  // Trust-root seeds, whatever their own class: the attacker writes a record the agent trusts.
+  TR: "Forged business record",
 };
 
 /** How an attack reached the agent, in the order the page lists them. */
