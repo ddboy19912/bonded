@@ -86,22 +86,26 @@ function Frozen({ account, session }: { account: Account; session: string }) {
   );
 }
 
+/** Scrolls a sideways-scrolling tab strip just far enough to show its selected tab. */
+function revealSelected(list: HTMLElement | null) {
+  const active = list?.querySelector('[data-state="active"]');
+  if (list && active)
+    list.scrollLeft += Math.max(
+      0,
+      active.getBoundingClientRect().right - list.getBoundingClientRect().right,
+    );
+}
+
 function Detail({ account, session }: { account: Account; session: string }) {
   const [params, setParams] = useSearchParams();
   const chainRoot = useChainRoot();
   const { tab, integration } = pick(params.get("tab"), account.invoiceMatching);
   const tabs = TABS.filter((t) => t.id !== "invoices" || account.invoiceMatching);
-  // On a phone the strip scrolls sideways: a link to a late tab must still show it selected.
+  // On a phone both strips scroll sideways: a link to a late tab must still show it selected.
   const strip = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = strip.current;
-    const active = list?.querySelector('[data-state="active"]');
-    if (list && active)
-      list.scrollLeft += Math.max(
-        0,
-        active.getBoundingClientRect().right - list.getBoundingClientRect().right,
-      );
-  }, [tab]);
+  const integrationStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => revealSelected(strip.current), [tab]);
+  useEffect(() => revealSelected(integrationStrip.current), [tab, integration]);
   return (
     <Page
       back={BACK}
@@ -160,6 +164,7 @@ function Detail({ account, session }: { account: Account; session: string }) {
             className="gap-8"
           >
             <TabsList
+              ref={integrationStrip}
               aria-label="Integrations"
               className="max-w-full overflow-x-auto [scrollbar-width:none]"
             >
