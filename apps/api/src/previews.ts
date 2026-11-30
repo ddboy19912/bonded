@@ -750,6 +750,7 @@ export function ownerRoutes(app: Hono, options: OwnerRouteOptions) {
             id: p.id,
             status: p.status,
             world: p.world,
+            connection: p.connection,
             ratingId: p.ratingId,
             createdAt: p.createdAt.toISOString(),
             rating: r

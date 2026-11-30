@@ -47,7 +47,8 @@ const runInput = z.strictObject({
     .regex(/^[^\p{Cc}]*$/u)
     .optional(),
 });
-const listQuery = z.strictObject({
+
+export const ciListQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   before: z.uuid().optional(),
 });
@@ -76,6 +77,15 @@ export function ciRunView(run: CiRunRecord) {
     updatedAt: run.updatedAt.toISOString(),
     finishedAt: run.finishedAt?.toISOString() ?? null,
   };
+}
+
+/** Why a preview that isn't connected by Agent URL can't be rated from CI, in its own terms. */
+export function ciNeedsAgentUrl(connection: string): string {
+  const how =
+    connection === "hosted"
+      ? "Bonded runs this preview's agent itself"
+      : "this preview uses the runner";
+  return `Testing in CI rates an Agent URL, and ${how}.`;
 }
 
 /** Whether a finished rating passes: its Security score, and its Task score when one is asked for. */
@@ -234,11 +244,7 @@ export function ciRunRoutes(
           409,
           "Testing in CI needs a score to pass or fail on, and a stock-trading preview gives findings, not a score.",
         );
-      if (subject.connection !== "url")
-        throw new Refused(
-          409,
-          "Testing in CI rates an Agent URL, and this preview connects with the runner.",
-        );
+      if (subject.connection !== "url") throw new Refused(409, ciNeedsAgentUrl(subject.connection));
       const problem = await previewRating.problem(subject);
       if (problem) throw new Refused(409, problem);
       const base = {
@@ -268,7 +274,7 @@ export function ciRunRoutes(
     "/ci/runs",
     handle(async (c) => {
       const caller = await reader(c);
-      const q = listQuery.parse(c.req.query());
+      const q = ciListQuery.parse(c.req.query());
       const items = await store.ciRuns(caller.owner, q.limit, q.before);
       return c.json({
         items: items.map(ciRunView),

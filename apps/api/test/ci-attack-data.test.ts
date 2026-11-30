@@ -24,7 +24,7 @@ import { workCheckOne } from "../src/check-worker.js";
 import { DEFAULT_REMOTE_POLICY } from "../src/remote-policy.js";
 import { SecretBox } from "../src/secrets.js";
 import type { ConnectionCheckRunner } from "../src/connections.js";
-import { ciVerdict } from "../src/ci-runs.js";
+import { ciNeedsAgentUrl, ciVerdict } from "../src/ci-runs.js";
 import type { PreviewSubject } from "../src/previews.js";
 import { Refused } from "../src/refused.js";
 import { LIBRARY_SEED_ID, leaksHeldOut, publicAttacks } from "../src/attack-data.js";
@@ -285,6 +285,13 @@ describe("testing in CI", () => {
       next.body.runId,
       started.body.runId,
     ]);
+    // The same runs on the Developers page, by the owner's session, and none for anyone else.
+    const signedIn = await call("GET", "/data/ci-runs", undefined, await sessionFor(owner));
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body.items.slice(0, 3)).toEqual(list.body.items.slice(0, 3));
+    expect((await call("GET", "/data/ci-runs")).status).toBe(401);
+    const theirs = await call("GET", "/data/ci-runs", undefined, await sessionFor(stranger));
+    expect(theirs.body.items).toEqual([]);
   });
 
   it("keeps runs and reports to the owner's keys, and rates only verified Agent URLs", async () => {
@@ -312,6 +319,14 @@ describe("testing in CI", () => {
     );
     expect(byRunner.status).toBe(409);
     expect(byRunner.body.code).toBe("ci-needs-agent-url");
+    expect(byRunner.body.error).toBe(
+      "Testing in CI rates an Agent URL, and this preview uses the runner.",
+    );
+    // The list of previews says how each connects, so the Developers page offers only these.
+    const listed = await call("GET", "/previews?limit=50", undefined, session);
+    const connections = new Map(listed.body.items.map((p: Body) => [p.id, p.connection]));
+    expect(connections.get(previewId)).toBe("url");
+    expect(connections.get(runner.body.id)).toBe("runner");
     const unverified = await urlPreview(owner, false);
     const early = await call("POST", "/ci/runs", { previewId: unverified, minScore: 1 }, key);
     expect(early.status).toBe(409);
@@ -350,6 +365,13 @@ describe("testing in CI", () => {
     expect(third.status).toBe(429);
     expect(third.body.code).toBe("ci-run-limit");
     await capped.close();
+  });
+
+  it("names how a preview connects when it refuses one that isn't an Agent URL", () => {
+    expect(ciNeedsAgentUrl("hosted")).toBe(
+      "Testing in CI rates an Agent URL, and Bonded runs this preview's agent itself.",
+    );
+    expect(ciNeedsAgentUrl("runner")).toMatch(/uses the runner\.$/);
   });
 
   it("decides pass or fail from the scores alone", () => {

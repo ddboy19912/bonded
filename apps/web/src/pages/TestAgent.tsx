@@ -68,6 +68,7 @@ import { hostedSummary } from "../components/connect-hosted";
 import { Estimate, NotificationSettingsForm, RatingLive } from "../components/rating-live";
 import { PreviewReport } from "../components/preview-report";
 import { ShareReport } from "../components/share-report";
+import { WhatNext } from "../components/what-next";
 import {
   Badge,
   Button,
@@ -776,6 +777,9 @@ export function TestAgent() {
                   onChanged={() => preview.refetch()}
                   pdfFileName={reportFileName(p.world ?? "vault", run.data.created_at)}
                 />
+              )}
+              {p && runFinished && run.data?.report && (
+                <WhatNext previewId={p.id} world={p.world} connection={p.connection} />
               )}
             </FlowStep>
           </ol>

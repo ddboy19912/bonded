@@ -9,7 +9,7 @@ import type { SessionWallet } from "./sessions.js";
 import type { SecretBox } from "./secrets.js";
 import type { PreviewRatingFlow } from "./previews.js";
 import { modelRiskRoutes, type ModelRiskOptions } from "./model-risk.js";
-import { ciRunRoutes, type CiRunOptions } from "./ci-runs.js";
+import { ciListQuery, ciRunRoutes, ciRunView, type CiRunOptions } from "./ci-runs.js";
 import { attackDataRoutes, type AttackDataOptions } from "./attack-data.js";
 
 /**
@@ -196,6 +196,26 @@ export function dataApiRoutes(app: Hono, options: DataApiOptions) {
         .parse(c.req.query());
       const items = await store.usage(k.id, utcDay(new Date(now() - (days - 1) * 86_400_000)));
       return c.json({ items, total: items.reduce((sum, d) => sum + d.requests, 0) });
+    }),
+  );
+
+  /**
+   * The owner's CI runs, newest first, for the Developers page (owner session): what CI's own
+   * `GET /ci/runs` returns with a key. It reads the runs as stored, without moving them on: CI's
+   * polling does that.
+   */
+  app.get(
+    "/data/ci-runs",
+    handle(async (c) => {
+      limited(c, options.reads);
+      const owner = (await wallet(c)).toLowerCase();
+      const q = ciListQuery.parse(c.req.query());
+      const items = await store.ciRuns(owner, q.limit, q.before);
+      c.header("Cache-Control", "no-store");
+      return c.json({
+        items: items.map(ciRunView),
+        next: items.length === q.limit ? (items.at(-1)?.id ?? null) : null,
+      });
     }),
   );
 

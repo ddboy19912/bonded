@@ -154,6 +154,7 @@ export function Sidebar() {
             except={["/gate/verify"]}
             extra={<Count n={own.accounts || undefined} label="your gate accounts" />}
           />
+          <Item to="/developers" icon={ICONS.ci} label="CI and API keys" />
           <Item to="/gate/verify" icon={ICONS.receipt} label="Verify a receipt" />
         </Group>
         <YoursGroup />
