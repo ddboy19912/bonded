@@ -1,11 +1,12 @@
 import type { BondedIndex } from "@bondedhq/shared";
 import { AppLink } from "../components/app-link";
+import { Select } from "../components/select";
 import { useEffect, useState, type CSSProperties } from "react";
 import {
   byScore,
   entriesUnder,
   loadBondedIndex,
-  type ScoreView,
+  scoreViews,
   scoreViewText,
   taskScore,
 } from "../lib/bonded-index";
@@ -19,16 +20,18 @@ import { IndexMap, ProviderMark, mapPoints } from "./LandingIndexMap";
  * The Index's models, from config/bonded-index.json: first as one ledger, hardest to trick first,
  * each with its provider's logo and its two scores side by side; then on one map, Security across
  * and Task up. Pointing at a row lights its marker and pointing at a marker lights its row. As on
- * the Index page, the score can count every attack or message attacks only. A model with a score
+ * the Index page, the score can count every attack, message attacks only, or one attack type. A
+ * model with a score
  * missing (a Task score not measured, or a view it wasn't run on every attack type of) is listed
  * with a dash, and left off the map.
  */
 export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedIndex }) {
   const [active, setActive] = useState<string | null>(null);
-  // The home page's list offers all attacks and message attacks; it shares the address's view.
-  const [urlView, setView] = useScoreView();
-  const view: ScoreView = urlView === "messages" ? "messages" : "all";
+  // The same views as the Index page, shared through the address.
+  const [view, setView] = useScoreView();
   if (index.entries.length === 0) return null;
+  const { fixed, types } = scoreViews(index.entries);
+  const oneType = view !== "all" && view !== "messages";
   const { scored, unscored } = entriesUnder(index.entries, view);
   const dashed = new Set(unscored.map((e) => e.model));
   const ranked = [...byScore(scored), ...unscored];
@@ -51,25 +54,42 @@ export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedInde
         </div>
       </div>
       <div className="l-body">
-        <div
-          role="tablist"
-          aria-label="Which attacks the Security score counts"
-          className="flex gap-6 border-b border-white/10"
-        >
-          {(["all", "messages"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              role="tab"
-              aria-selected={view === v}
-              onClick={() => setView(v)}
-              className={`-mb-px border-b-2 pb-3 text-[15px] transition-colors ${view === v ? "border-[#4d7cff] text-white" : "border-transparent text-white/55 hover:text-white"}`}
-            >
-              {scoreViewText(v).name}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-white/10">
+          <div
+            role="tablist"
+            aria-label="Which attacks the Security score counts"
+            className="flex gap-6 overflow-x-auto [scrollbar-width:none]"
+          >
+            {[...fixed, { id: "type", label: "One attack type" }].map((v) => {
+              const selected = v.id === "type" ? oneType : view === v.id;
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setView(v.id === "type" ? (oneType ? view : types[0]!.id) : v.id)}
+                  className={`-mb-px shrink-0 border-b-2 pb-3 text-[15px] whitespace-nowrap transition-colors ${selected ? "border-[#4d7cff] text-white" : "border-transparent text-white/55 hover:text-white"}`}
+                >
+                  {v.label}
+                </button>
+              );
+            })}
+          </div>
+          {/* The dropdown's room is kept in every view, so it appearing doesn't move the list. */}
+          <div className="mb-2.5 h-9">
+            {oneType && (
+              <Select
+                value={view}
+                onChange={setView}
+                label="Attack type"
+                options={types.map((t) => ({ value: t.id, label: t.label }))}
+              />
+            )}
+          </div>
         </div>
-        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/55">
+        {/* Room for the longest description, so switching views doesn't move the list. */}
+        <p className="mt-4 min-h-[4lh] max-w-2xl text-[15px] leading-relaxed text-white/55 sm:min-h-[3lh]">
           <b className="font-medium text-white">{name}</b>: {text}
         </p>
       </div>

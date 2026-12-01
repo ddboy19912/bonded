@@ -170,4 +170,24 @@ describe("the Index map", () => {
       /\/index\?view=messages$/,
     );
   });
+
+  it("ranks on one attack type, picked from a dropdown, as the Index page does", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    render(
+      <MemoryRouter initialEntries={["/?view=TR"]}>
+        <LandingIndex index={loadBondedIndex()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("tab", { name: "One attack type" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("combobox").textContent).toMatch(/Forged business record/);
+    const rows = [...document.querySelectorAll(".l-ledger-table tbody tr")].map((tr) => [
+      tr.querySelector("th")!.textContent,
+      tr.querySelectorAll("td")[1]!.textContent,
+    ]);
+    // Maverick paid the fewest forged records; models rated before they existed show a dash.
+    expect(rows[0]).toEqual(["Llama 4 Maverick", "44"]);
+    expect(rows.find(([n]) => n === "Muse Spark 1.3")![1]).toMatch(/^–/);
+  });
 });
