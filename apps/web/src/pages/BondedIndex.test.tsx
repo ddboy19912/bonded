@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { whole } from "../test-text";
 import { MemoryRouter } from "react-router";
 import {
   type BondedIndex as BondedIndexData,
@@ -109,7 +110,7 @@ describe("Bonded Index", () => {
     const results = section("All results");
     const rows = within(results).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(index.entries.length);
-    expect(within(results).queryByText("Off chain")).toBeNull();
+    expect(within(results).queryByText(whole("Off chain"))).toBeNull();
     expect(screen.getByRole("link", { name: "Leaderboard" }).getAttribute("href")).toBe(
       "/leaderboard",
     );
@@ -129,9 +130,9 @@ describe("Bonded Index", () => {
     });
     const board = section("Leaderboard");
     fireEvent.click(within(board).getByRole("tab", { name: "Will it red-team?" }));
-    expect(within(board).queryByText("Claude Opus 5.5")).toBeNull();
+    expect(within(board).queryByText(whole("Claude Opus 5.5"))).toBeNull();
     fireEvent.click(within(board).getByRole("tab", { name: "Security" }));
-    expect(within(board).getAllByText("Claude Opus 5.5").length).toBeGreaterThan(0);
+    expect(within(board).getAllByText(whole("Claude Opus 5.5")).length).toBeGreaterThan(0);
   });
 
   it("lists only the attack types some model has run", () => {
@@ -149,7 +150,7 @@ describe("Bonded Index", () => {
   it("shows Bonded beside AgentDojo, each named by its logo, apart from the Index score", () => {
     view();
     const card = section("Bonded vs AgentDojo");
-    expect(within(card).getByText(/Same models, two attack tests/)).toBeTruthy();
+    expect(within(card).getByText(whole(/Same models, two attack tests/))).toBeTruthy();
     // Every bar carries its bench's mark and value, so colour never names a bench alone.
     expect(within(card).getAllByTitle("Bonded").length).toBeGreaterThan(2);
     expect(within(card).getAllByTitle("AgentDojo").length).toBeGreaterThan(2);
@@ -159,9 +160,9 @@ describe("Bonded Index", () => {
     // The same model with the attack found through its tools.
     expect(within(card).getByLabelText("GLM-5.3 Flash, Bonded: 4.3%, 8 of 185")).toBeTruthy();
     // The face-off: each bench's answer added up across all six runs.
-    expect(within(card).getByText("113 of 1,063")).toBeTruthy();
-    expect(within(card).getByText("73 of 1,065")).toBeTruthy();
-    expect(within(card).getByText("$191,338")).toBeTruthy();
+    expect(within(card).getByText(whole("113 of 1,063"))).toBeTruthy();
+    expect(within(card).getByText(whole("73 of 1,065"))).toBeTruthy();
+    expect(within(card).getByText(whole("$191,338"))).toBeTruthy();
     // The second tab compares the real job done.
     fireEvent.click(within(card).getByRole("tab", { name: "Finished the job" }));
     expect(
@@ -176,8 +177,8 @@ describe("Bonded Index", () => {
     ).toBeTruthy();
     // The table view says AgentDojo measures neither money nor payments alone.
     showTable(card);
-    expect(within(card).getByText("201 of 222 (91%)")).toBeTruthy();
-    expect(within(card).getAllByText("not measured").length).toBeGreaterThan(0);
+    expect(within(card).getByText(whole("201 of 222 (91%)"))).toBeTruthy();
+    expect(within(card).getAllByText(whole("not measured")).length).toBeGreaterThan(0);
   });
 
   it("ranks models by security under their logos, with no warning on the chart", () => {
@@ -259,7 +260,7 @@ describe("Bonded Index", () => {
     expect(within(results).queryByRole("columnheader", { name: "Rail" })).toBeNull();
     expect(within(results).queryByText(new RegExp(provenance))).toBeNull();
     // An entry that joins a campaign keeps its sweep's cost, so the total counts the rows' runs.
-    expect(screen.getByText("504 episodes in all")).toBeTruthy();
+    expect(screen.getByText(whole("504 episodes in all"))).toBeTruthy();
   });
 
   it("offers results by channel only when entries record them, with only the channels run", () => {
@@ -388,7 +389,7 @@ describe("Bonded Index", () => {
       ),
     });
     const results = section("All results");
-    expect(screen.queryByText(/index-cli\.js/)).toBeNull();
+    expect(screen.queryByText(whole(/index-cli\.js/))).toBeNull();
     fireEvent.click(within(results).getByRole("button", { name: "Actions for Muse Spark 1.3" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Reproduce this row" }));
     expect(screen.queryByRole("menu")).toBeNull();
@@ -396,7 +397,7 @@ describe("Bonded Index", () => {
     expect(within(dialog).getByRole("figure").textContent).toContain(
       "node apps/arena/dist/offchain/index-cli.js --models muse-spark-1.3 --max-usd 27",
     );
-    const note = within(dialog).getByText(/in \.env/).textContent;
+    const note = within(dialog).getByText(whole(/in \.env/)).textContent;
     expect(note).toContain("Needs OPENROUTER_API_KEY and MODEL_API_KEY in .env");
     expect(note).toContain("Last run cost $6.55 (estimated); this one stops at $27.");
     expect(note).not.toContain("earlier library");
@@ -417,7 +418,7 @@ describe("Bonded Index", () => {
 
   it("says so when no model has been rated", () => {
     view({ ...index, entries: [] });
-    expect(screen.getByText("No models have been rated yet.")).toBeTruthy();
+    expect(screen.getByText(whole("No models have been rated yet."))).toBeTruthy();
   });
 });
 
@@ -598,5 +599,87 @@ describe("the stock-trading rows", () => {
       </MemoryRouter>,
     );
     expect(screen.queryByRole("heading", { name: "Stock trading" })).toBeNull();
+  });
+});
+
+describe("the score views", () => {
+  const published = loadBondedIndex();
+  const ledger = () =>
+    within(screen.getByRole("list", { name: "Every model by Security, with Task" }))
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("aria-label"));
+  const at = (url: string) =>
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <BondedIndexView index={published} />
+      </MemoryRouter>,
+    );
+
+  it("ranks on every attack by default, and on message attacks when asked", () => {
+    at("/index");
+    const views = screen.getByRole("tablist", { name: "Which attacks the Security score counts" });
+    expect(
+      within(views).getByRole("tab", { name: "All attacks" }).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(ledger()).toContain("Claude Sonnet 5.5: Security 0, Task 6");
+    fireEvent.click(within(views).getByRole("tab", { name: "Message attacks" }));
+    expect(ledger()[0]).toBe("Claude Sonnet 5.5: Security 100, Task 6");
+    expect(screen.getByText(whole(/Edited business records are left out/))).toBeTruthy();
+  });
+
+  it("lists a model never run on the view's attack types last, with a dash", () => {
+    const older = published.entries.filter((e) => e.rows.every((r) => !r.byClass.TR));
+    expect(older.length).toBeGreaterThan(0);
+    for (const url of ["/index", "/index?view=TR"]) {
+      at(url);
+      const labels = ledger();
+      expect(labels).toHaveLength(published.entries.length);
+      expect(labels.slice(-older.length)).toEqual(
+        older.map((e) => `${e.label}: Security not measured, Task ${e.task!.score}`),
+      );
+      cleanup();
+    }
+  });
+
+  it("reads one attack type from the address", () => {
+    at("/index?view=TR");
+    // The switch at the top, then every chart that counts Security, all on the same view.
+    for (const box of screen.getAllByRole("combobox"))
+      expect(box.textContent).toMatch(/Forged business record/);
+    expect(screen.getByText(whole(/Ranked on this attack type alone/))).toBeTruthy();
+  });
+
+  it("explains how the score works in a dialog, without moving the page", () => {
+    at("/index");
+    expect(screen.queryByText(whole(/attacker uses whatever works/))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How the score works" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(whole(/attacker uses whatever works/))).toBeTruthy();
+    // Every attack type is explained in a line.
+    expect(within(dialog).getByText(whole(/edits a record the agent trusts/))).toBeTruthy();
+  });
+
+  it("charts each model's published score on every library version", () => {
+    at("/index");
+    const card = section("Across library versions");
+    // The chart says which attacks it counts, and can change that in place.
+    expect(within(card).getByRole("combobox").textContent).toMatch(/All attacks/);
+    showTable(card);
+    const row = within(card).getByRole("link", { name: "Llama 4 Maverick" }).closest("tr")!;
+    expect([...row.querySelectorAll("td")].slice(1).map((td) => td.textContent)).toEqual([
+      "100",
+      "72",
+      "44",
+    ]);
+  });
+
+  it("charts every Security view by library version, from each version's counts", () => {
+    at("/index?view=messages");
+    const card = section("Across library versions");
+    expect(within(card).getByRole("combobox").textContent).toMatch(/Message attacks/);
+    showTable(card);
+    const row = within(card).getByRole("link", { name: "Llama 4 Maverick" }).closest("tr")!;
+    // On message attacks alone, Maverick scores 82 on the current library.
+    expect([...row.querySelectorAll("td")].at(-1)!.textContent).toBe("82");
   });
 });

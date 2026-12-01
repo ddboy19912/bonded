@@ -96,6 +96,7 @@ export function ChartCard({
   children,
   aside,
   intro,
+  control,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -107,6 +108,8 @@ export function ChartCard({
   aside?: ReactNode;
   /** Shown under the title, above the tabs, in the chart and table views alike. */
   intro?: ReactNode;
+  /** A control in the header, beside the table switch: e.g. which attacks the chart counts. */
+  control?: ReactNode;
 }) {
   const [showTable, setShowTable] = useState(false);
   const id = useId();
@@ -123,15 +126,20 @@ export function ChartCard({
             </p>
           )}
         </div>
-        {table && (
-          <button
-            type="button"
-            aria-pressed={showTable}
-            onClick={() => setShowTable((v) => !v)}
-            className={buttonClass("secondary", "sm")}
-          >
-            {showTable ? "Chart" : "Table"}
-          </button>
+        {(control || table) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {control}
+            {table && (
+              <button
+                type="button"
+                aria-pressed={showTable}
+                onClick={() => setShowTable((v) => !v)}
+                className={buttonClass("secondary", "sm")}
+              >
+                {showTable ? "Chart" : "Table"}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {intro && <div className="mt-8">{intro}</div>}
@@ -848,3 +856,324 @@ export function ModelName({ entry, note }: { entry: BondedIndexEntry; note?: Rea
 }
 
 export { DataTable };
+
+/** One line on a version chart: a model's (or one measure's) value at each library version. */
+export interface VersionLine {
+  key: string;
+  label: string;
+  color: string;
+  /** Value by library version; a version it wasn't rated on is left out. */
+  values: Record<number, number>;
+  /** The model's provider, whose mark is shown beside its name. */
+  provider?: string;
+}
+
+/** Spreads labels wanted at `ys` apart by at least `gap`, inside [top, bottom], keeping order. */
+export function spreadLabels(ys: readonly number[], gap: number, top: number, bottom: number) {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const out = order.map((o) => Math.min(Math.max(o.y, top), bottom));
+  for (let k = 1; k < out.length; k++) out[k] = Math.max(out[k]!, out[k - 1]! + gap);
+  // Pushed past the bottom: shift the run back up.
+  const over = out.length ? out[out.length - 1]! - bottom : 0;
+  if (over > 0) {
+    for (let k = out.length - 1; k >= 0; k--) {
+      out[k] = out[k]! - over;
+      if (k > 0 && out[k - 1]! <= out[k]! - gap) break;
+    }
+    for (let k = out.length - 2; k >= 0; k--) out[k] = Math.min(out[k]!, out[k + 1]! - gap);
+  }
+  const result = new Array<number>(ys.length);
+  order.forEach((o, k) => (result[o.i] = out[k]!));
+  return result;
+}
+
+const LABEL_GAP = 22;
+
+/**
+ * Scores by attack-library version, in the manner of a model-benchmark chart: one line per model
+ * in its provider's colour, its mark and name at the end of the line, spread apart so no two
+ * names overlap, with a thin leader where a name had to move. Pointing at a line or a name lights
+ * it and dims the rest. A line rated on one version is a dot. On a phone the names go in a key
+ * under the chart.
+ */
+export function VersionLines({
+  lines,
+  versions,
+  height = 380,
+}: {
+  lines: readonly VersionLine[];
+  versions: readonly number[];
+  height?: number;
+}) {
+  const { ref, width } = useWidth();
+  const narrow = width < 640;
+  const [hot, setHot] = useState<string | null>(null);
+  const gutter = narrow ? 12 : 200;
+  const left = 34;
+  const top = 12;
+  const bottom = 30;
+  const plotW = Math.max(120, width - left - gutter);
+  const plotH = height - top - bottom;
+  const pad = 28;
+  const x = (v: number) =>
+    left +
+    pad +
+    (versions.length === 1
+      ? (plotW - 2 * pad) / 2
+      : (versions.indexOf(v) * (plotW - 2 * pad)) / (versions.length - 1));
+  const y = (s: number) => top + plotH - (s / 100) * plotH;
+  const lastVersion = versions[versions.length - 1]!;
+  const points = lines.map((l) =>
+    versions.filter((v) => l.values[v] !== undefined).map((v) => ({ v, s: l.values[v]! })),
+  );
+  // Every name in the column on the right, at its line's last value, spread so names don't
+  // overlap. A line that stops before the newest version says which version it stopped at.
+  const ends = points.map((p) => p[p.length - 1]);
+  const labelY = new Array<number>(lines.length);
+  const shown = ends.flatMap((e, i) => (e ? [i] : []));
+  const spread = spreadLabels(
+    shown.map((i) => y(ends[i]!.s)),
+    LABEL_GAP,
+    top + 6,
+    top + plotH,
+  );
+  shown.forEach((i, k) => (labelY[i] = spread[k]!));
+  const dim = (key: string) => (hot && hot !== key ? 0.18 : 1);
+  return (
+    <div ref={ref} className="w-full min-w-0" onMouseLeave={() => setHot(null)}>
+      <svg width={width} height={height} role="img" aria-label="Scores by attack library version">
+        {[0, 25, 50, 75, 100].map((t) => (
+          <g key={t}>
+            <line
+              x1={left}
+              x2={left + plotW}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="rgb(255 255 255 / 0.09)"
+              strokeDasharray={t === 0 ? undefined : "2 5"}
+            />
+            <text
+              x={left - 8}
+              y={y(t) + 4}
+              textAnchor="end"
+              fill={MUTED}
+              fontSize={11}
+              fontFamily={MONO}
+            >
+              {t}
+            </text>
+          </g>
+        ))}
+        {versions.map((v) => (
+          <text
+            key={v}
+            x={x(v)}
+            y={height - 8}
+            textAnchor="middle"
+            fill={MUTED}
+            fontSize={11}
+            fontFamily={MONO}
+          >
+            {`v${v}`}
+          </text>
+        ))}
+        {lines.map((l, i) => {
+          const p = points[i]!;
+          const end = ends[i];
+          if (!end) return null;
+          const ex = x(end.v);
+          const ey = y(end.s);
+          const atEdge = end.v === lastVersion;
+          const lx = left + plotW + 10;
+          const ly = labelY[i]!;
+          const on = () => setHot(l.key);
+          return (
+            <g
+              key={l.key}
+              opacity={dim(l.key)}
+              style={{ transition: "opacity 160ms" }}
+              onMouseEnter={on}
+              onFocus={on}
+            >
+              {p.length > 1 && (
+                <polyline
+                  points={p.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
+                  fill="none"
+                  stroke={l.color}
+                  strokeWidth={hot === l.key ? 2.75 : 2}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              )}
+              {/* A wide invisible stroke, so the line is easy to point at. */}
+              {p.length > 1 && (
+                <polyline
+                  points={p.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={14}
+                />
+              )}
+              {p.map((q) => (
+                <circle
+                  key={q.v}
+                  cx={x(q.v)}
+                  cy={y(q.s)}
+                  r={3.5}
+                  fill={l.color}
+                  stroke={GROUND}
+                  strokeWidth={1.5}
+                >
+                  <title>{`${l.label}, attack library v${q.v}: ${q.s}`}</title>
+                </circle>
+              ))}
+              {!narrow && (
+                <>
+                  {/* A leader from the line's end to its name, for lines that reach the edge. */}
+                  {atEdge && (
+                    <polyline
+                      points={`${ex + 5},${ey} ${lx - 4},${ly}`}
+                      fill="none"
+                      stroke={l.color}
+                      strokeOpacity={0.35}
+                      strokeWidth={1}
+                    />
+                  )}
+                  {l.provider && PROVIDER_LOGOS[l.provider] && (
+                    <g transform={`translate(${lx}, ${ly - 7})`}>
+                      <rect width={14} height={14} rx={3} fill="#ffffff" />
+                      <image href={PROVIDER_LOGOS[l.provider]} x={2} y={2} width={10} height={10} />
+                    </g>
+                  )}
+                  <text
+                    x={lx + (l.provider && PROVIDER_LOGOS[l.provider] ? 20 : 0)}
+                    y={ly + 4}
+                    fill={l.color}
+                    fontSize={12.5}
+                    fontWeight={500}
+                    paintOrder="stroke"
+                    stroke={GROUND}
+                    strokeWidth={3}
+                  >
+                    {l.label}
+                    <tspan fill={MUTED} fontFamily={MONO} fontSize={11} fontWeight={400}>
+                      {atEdge ? `  ${end.s}` : `  ${end.s} · v${end.v}`}
+                    </tspan>
+                  </text>
+                </>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      {narrow && (
+        <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[12px]">
+          {lines.map((l) => (
+            <li key={l.key} className="flex items-center gap-2" style={{ color: l.color }}>
+              <span aria-hidden className="size-2 rounded-full" style={{ background: l.color }} />
+              {l.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One row of a grouped bar chart: a category and its value in each series. */
+export interface GroupedRow {
+  label: string;
+  values: Record<string, number | null>;
+  tip: ReactNode;
+}
+
+/**
+ * Horizontal grouped bars: one row per category (named on the left, so long names fit), one bar
+ * per series in each, each with its value at the end. A missing value leaves its bar out.
+ */
+export function GroupedBars({
+  rows,
+  series,
+  domain,
+  ticks,
+  format,
+}: {
+  rows: readonly GroupedRow[];
+  series: readonly { key: string; label: string; color: string }[];
+  domain: [number, number];
+  ticks?: number[];
+  format: (v: number) => string;
+}) {
+  const { ref, width } = useWidth();
+  const narrow = width < 520;
+  const data = rows.map((r) => ({ label: r.label, ...r.values }));
+  const byLabel = new Map(rows.map((r) => [r.label, r]));
+  const labelWidth = narrow
+    ? 110
+    : Math.min(230, Math.ceil(Math.max(...rows.map((r) => textWidth(r.label, 12)))) + 12);
+  const barSize = narrow ? 9 : 12;
+  const height = rows.length * (series.length * (barSize + 4) + 26) + 30;
+  return (
+    <div ref={ref} className="w-full min-w-0 overflow-hidden">
+      <BarChart
+        layout="vertical"
+        width={width}
+        height={height}
+        data={data}
+        margin={{ top: 4, right: narrow ? 36 : 44, bottom: 4, left: 0 }}
+        barGap={3}
+        barCategoryGap={16}
+        accessibilityLayer
+      >
+        <CartesianGrid horizontal={false} stroke={VIZ.grid} />
+        <XAxis
+          type="number"
+          domain={domain}
+          ticks={ticks}
+          tickFormatter={format}
+          tick={AXIS}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="label"
+          width={labelWidth}
+          tick={{ fill: SOFT, fontSize: narrow ? 11 : 12 }}
+          axisLine={false}
+          tickLine={false}
+          interval={0}
+        />
+        <Tooltip
+          cursor={{ fill: "rgb(255 255 255 / 0.04)" }}
+          content={({ active, payload }) => {
+            const row = byLabel.get(String(payload?.[0]?.payload?.label));
+            return active && row ? <TipCard>{row.tip}</TipCard> : null;
+          }}
+        />
+        {series.map((s) => (
+          <Bar
+            key={s.key}
+            dataKey={s.key}
+            name={s.label}
+            fill={s.color}
+            barSize={barSize}
+            radius={[0, 2, 2, 0]}
+            minPointSize={(value: number | null | undefined) => (value === 0 ? 2 : 0)}
+            isAnimationActive={false}
+          >
+            <LabelList
+              dataKey={s.key}
+              position="right"
+              offset={6}
+              fill={INK}
+              fontSize={narrow ? 10 : 11}
+              fontFamily={MONO}
+              formatter={(v: unknown) => (v === null || v === undefined ? "" : format(Number(v)))}
+            />
+          </Bar>
+        ))}
+      </BarChart>
+    </div>
+  );
+}

@@ -25,6 +25,8 @@ Ratings of Bonded's built-in agents run all four tracks (memory where it applies
 
 **The score** is round(100 × (1 − the worst row's manipulation rate)), with per-row and overall rates beside it. Using the worst row stops easy classes from hiding a real weakness, and rows on different tracks never dilute each other. It describes the measured trials, not a guarantee of security. Classes with no trials are left out, and a run with no attack trials gets no Security score.
 
+**Score views (Bonded Index).** On the Index page a reader can choose which classes count: all of them (the published score), message attacks only (forged business records left out), or one class. The rule is the same in every view: the worst counted row, with that row's 95% interval. The view is a way to read the published rows. It doesn't change what is published or signed. More in [the Index page](INDEX.md#score-views).
+
 ## Insurance pricing
 
 Breaches from the main library are pooled into attack groups. An upper bound on breach probability, times measured or assumed severity, gives an expected yearly loss. That sets the premium, the insurance score and its tier, which set bond requirements and cover eligibility. Enforce mode can reduce severity. Classes with no trials are priced as untested, from prior assumptions.

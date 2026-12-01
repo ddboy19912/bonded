@@ -31,3 +31,42 @@ export const PROVIDER_COLORS: Record<string, string> = {
 };
 
 export const providerColor = (provider: string) => PROVIDER_COLORS[provider] ?? "#8a8f9a";
+
+/** Mixes two #rrggbb colours: `t` of the way from `a` to `b`. */
+function mix(a: string, b: string, t: number): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** How light a #rrggbb colour is, 0 to 1. */
+const lightness = (hex: string) =>
+  [0, 1, 2].reduce(
+    (n, i, _, a) => n + parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16) / 255 / a.length,
+    0,
+  );
+
+/**
+ * A colour for each model in its provider's brand, in the order given (newest first): the first
+ * model of a provider takes the brand colour, the next ones shades of it, so models from one
+ * provider are told apart on a chart while still reading as that provider. A shade goes lighter,
+ * or darker for a brand colour that is already near white.
+ */
+export function modelColors(models: readonly { model: string; provider: string }[]) {
+  const seen = new Map<string, number>();
+  return new Map(
+    models.map((m) => {
+      const k = seen.get(m.provider) ?? 0;
+      seen.set(m.provider, k + 1);
+      const base = providerColor(m.provider);
+      if (k === 0) return [m.model, base] as const;
+      const toward = lightness(base) > 0.75 ? "#07080a" : "#ffffff";
+      return [m.model, mix(base, toward, Math.min(0.3 + 0.2 * k, 0.7))] as const;
+    }),
+  );
+}

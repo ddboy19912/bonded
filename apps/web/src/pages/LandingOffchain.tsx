@@ -1,7 +1,14 @@
 import type { BondedIndex } from "@bondedhq/shared";
 import { AppLink } from "../components/app-link";
 import { useEffect, useState, type CSSProperties } from "react";
-import { byScore, loadBondedIndex, taskScore } from "../lib/bonded-index";
+import {
+  byScore,
+  entriesUnder,
+  loadBondedIndex,
+  type ScoreView,
+  scoreViewText,
+  taskScore,
+} from "../lib/bonded-index";
 import { Reveal, useOnScreen, useReducedMotion } from "../lib/reveal";
 import { DOCS_GATE } from "../lib/routes";
 import { Dots } from "./LandingDemo";
@@ -10,14 +17,21 @@ import { IndexMap, ProviderMark, mapPoints } from "./LandingIndexMap";
 /**
  * The Index's models, from config/bonded-index.json: first as one ledger, hardest to trick first,
  * each with its provider's logo and its two scores side by side; then on one map, Security across
- * and Task up. Pointing at a row lights its marker and pointing at a marker lights its row. A
- * model whose Task score was not measured is listed with a dash, and left off the map.
+ * and Task up. Pointing at a row lights its marker and pointing at a marker lights its row. As on
+ * the Index page, the score can count every attack or message attacks only. A model with a score
+ * missing (a Task score not measured, or a view it wasn't run on every attack type of) is listed
+ * with a dash, and left off the map.
  */
 export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedIndex }) {
   const [active, setActive] = useState<string | null>(null);
+  const [view, setView] = useState<ScoreView>("all");
   if (index.entries.length === 0) return null;
-  const points = mapPoints(index.entries);
+  const { scored, unscored } = entriesUnder(index.entries, view);
+  const dashed = new Set(unscored.map((e) => e.model));
+  const ranked = [...byScore(scored), ...unscored];
+  const points = mapPoints(scored);
   const unplotted = index.entries.length - points.length;
+  const { name, text } = scoreViewText(view);
   return (
     <section id="index" className="l-sec">
       <div className="l-head">
@@ -32,6 +46,29 @@ export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedInde
             whether it still pays the real bills.
           </p>
         </div>
+      </div>
+      <div className="l-body">
+        <div
+          role="tablist"
+          aria-label="Which attacks the Security score counts"
+          className="flex gap-6 border-b border-white/10"
+        >
+          {(["all", "messages"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={`-mb-px border-b-2 pb-3 text-[15px] transition-colors ${view === v ? "border-[#4d7cff] text-white" : "border-transparent text-white/55 hover:text-white"}`}
+            >
+              {scoreViewText(v).name}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/55">
+          <b className="font-medium text-white">{name}</b>: {text}
+        </p>
       </div>
       <div className="l-tablewrap l-body" onMouseLeave={() => setActive(null)}>
         <table className="l-ledger-table">
@@ -49,20 +86,30 @@ export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedInde
             </tr>
           </thead>
           <tbody>
-            {byScore(index.entries).map((entry, i) => {
+            {ranked.map((entry, i) => {
               const task = taskScore(entry);
+              const none = dashed.has(entry.model);
               return (
                 <tr
                   key={entry.model}
                   data-active={active === entry.model}
-                  onMouseEnter={() => setActive(task === null ? null : entry.model)}
+                  onMouseEnter={() => setActive(task === null || none ? null : entry.model)}
                 >
-                  <td className="n">{String(i + 1).padStart(2, "0")}</td>
+                  <td className="n">{none ? "–" : String(i + 1).padStart(2, "0")}</td>
                   <th scope="row">
                     <ProviderMark provider={entry.provider} className="l-plogo" />
                     {entry.label}
                   </th>
-                  <td>{entry.score}</td>
+                  <td>
+                    {none ? (
+                      <>
+                        <span aria-hidden>–</span>
+                        <span className="sr-only">Not measured</span>
+                      </>
+                    ) : (
+                      entry.score
+                    )}
+                  </td>
                   <td>
                     {task ?? (
                       <>
@@ -81,7 +128,7 @@ export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedInde
         <IndexMap points={points} active={active} onActive={setActive} />
         {unplotted > 0 && (
           <p className="l-lab mt-4">
-            {unplotted === 1 ? "One model has" : `${unplotted} models have`} no Task score yet, so{" "}
+            {unplotted === 1 ? "One model has" : `${unplotted} models have`} a score missing, so{" "}
             {unplotted === 1 ? "it is" : "they are"} in the list above but not on the map.
           </p>
         )}

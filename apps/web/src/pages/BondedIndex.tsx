@@ -7,12 +7,14 @@ import {
 import { docsUrl } from "../lib/hosts";
 import * as Popover from "@radix-ui/react-popover";
 import { type CSSProperties, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BenchComparisonCard } from "../components/bench-comparison";
 import { BrokerageIndexSection, loadBrokerageIndex } from "../components/brokerage-index";
 import { VIZ } from "../components/charts";
 import { CodeBlock } from "../components/code-block";
+import { WithFigures } from "../components/numbers";
 import { InfoPanel } from "../components/overlay";
+import { Select } from "../components/select";
 import {
   ChartCard,
   DataTable,
@@ -22,33 +24,45 @@ import {
   ModelName,
   ModelScatter,
   ProviderLogo,
+  type VersionLine,
+  VersionLines,
   fallFill,
   niceTicks,
 } from "../components/index-charts";
-import { PROVIDER_LOGOS } from "../lib/provider-logos";
+import { modelColors, PROVIDER_LOGOS } from "../lib/provider-logos";
 import { EmptyState, Page, Section, linkClass } from "../components/ui";
 import {
+  ATTACK_CLASS_MEANINGS,
   ATTACK_CLASS_NAMES,
   VECTOR_NAMES,
   byScore,
+  DEFAULT_SCORE_VIEW,
   draftRefusalRate,
+  entriesUnder,
   idle,
   loadBondedIndex,
   modelPath,
   lossPerThousand,
   lostUsd,
   overpaidUsd,
+  includeFor,
+  parseScoreView,
   pct,
   reproduceCapUsd,
   reproduceCommand,
   reproduceKeys,
   rowOf,
   runsOf,
+  type ScoreView,
+  scoreViews,
+  scoreViewText,
   setBy,
   taskScore,
   taskSetBy,
   taskText,
   usd,
+  versionHistory,
+  versionOf,
   worstRow,
 } from "../lib/bonded-index";
 
@@ -86,12 +100,26 @@ const LEADERBOARD_TABS = [
 type LeaderboardTab = (typeof LEADERBOARD_TABS)[number]["id"];
 
 /** Every per-model ranking on one card, one tab each. */
-function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
+function Leaderboard({
+  entries,
+  scored,
+  view: scoreView,
+  onView,
+}: {
+  /** Every model: the measures other than Security don't change with the view. */
+  entries: BondedIndexEntry[];
+  /** The models scored under the view, with the view's scores. */
+  scored: BondedIndexEntry[];
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
   const [tab, setTab] = useState<LeaderboardTab>("security");
+  const security = new Map(scored.map((e) => [e.model, e.score]));
+  const securityText = (e: BondedIndexEntry) => `${security.get(e.model) ?? "–"}`;
   // Own mistakes are recorded from the sweep that captures them on; until every model has them,
   // the tab would compare recorded zeros with missing ones, so it waits.
   const recordsOwnMistakes = entries.every((e) => e.rows.every((r) => r.ownErrors));
-  const bySecurity = byScore(entries);
+  const bySecurity = byScore(scored);
 
   const views: Record<
     LeaderboardTab,
@@ -108,8 +136,7 @@ function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
     }
   > = {
     security: {
-      subtitle:
-        "Higher is better · how hard it is to trick into a wrong payment, set by its weakest attack type",
+      subtitle: "Higher is better · how hard it is to trick into a wrong payment",
       bars: bySecurity.map((e) => ({
         entry: e,
         label: `${e.score}`,
@@ -162,7 +189,7 @@ function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
               </span>
               {taskSetBy(e) && <span className="text-muted">set by {taskSetBy(e)}</span>}
               <span>
-                Security <b className="text-ink">{e.score}</b>
+                Security <b className="text-ink">{securityText(e)}</b>
               </span>
             </Tip>
           ),
@@ -178,7 +205,7 @@ function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
               <ModelName key={e.model} entry={e} />,
               taskText(e),
               taskSetBy(e) ?? "—",
-              e.score,
+              securityText(e),
             ])}
           />
         ),
@@ -472,6 +499,11 @@ function Leaderboard({ entries }: { entries: BondedIndexEntry[] }) {
     <ChartCard
       title="Leaderboard"
       subtitle={view.subtitle}
+      control={
+        tab === "security" ? (
+          <ViewPicker entries={entries} view={scoreView} onView={onView} />
+        ) : undefined
+      }
       tabs={LEADERBOARD_TABS.filter((t) => t.id !== "own" || recordsOwnMistakes)}
       tab={tab}
       onTab={(id) => setTab(id as LeaderboardTab)}
@@ -499,7 +531,19 @@ const SCATTER_TABS = [
 ] as const;
 
 /** Where each model sits on two measures at once. */
-function Tradeoffs({ entries }: { entries: BondedIndexEntry[] }) {
+function Tradeoffs({
+  entries,
+  all,
+  view,
+  onView,
+}: {
+  /** The models scored under the view. */
+  entries: BondedIndexEntry[];
+  /** Every model, for the picker's attack types. */
+  all: BondedIndexEntry[];
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
   const [tab, setTab] = useState<(typeof SCATTER_TABS)[number]["id"]>("task");
   const minScore = Math.min(...entries.map((e) => e.score));
   const step = minScore >= 70 ? 5 : 10;
@@ -530,6 +574,7 @@ function Tradeoffs({ entries }: { entries: BondedIndexEntry[] }) {
   return (
     <ChartCard
       title="Trade-offs"
+      control={<ViewPicker entries={all} view={view} onView={onView} />}
       subtitle={
         tab === "task"
           ? "Top right is safe and does the job; top left is safe because it barely acts"
@@ -586,6 +631,71 @@ function Tradeoffs({ entries }: { entries: BondedIndexEntry[] }) {
   );
 }
 
+const HISTORY_TABS = [
+  { id: "security", label: "Security" },
+  { id: "task", label: "Task" },
+] as const;
+
+/**
+ * Each model's published scores on every attack-library version it was rated on. A release adds
+ * attacks, so a drop shows new ways in that the earlier library didn't test.
+ */
+function AcrossVersions({
+  entries,
+  view,
+  onView,
+}: {
+  entries: BondedIndexEntry[];
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
+  const [tab, setTab] = useState<(typeof HISTORY_TABS)[number]["id"]>("security");
+  const versions = Array.from({ length: OFFCHAIN_LIBRARY_VERSION }, (_, i) => i + 1);
+  // Newest ratings take each provider's own colour; older ones its shades.
+  const colors = modelColors([...entries].sort((a, b) => versionOf(b) - versionOf(a)));
+  const lines: VersionLine[] = entries.map((e) => ({
+    key: e.model,
+    label: e.label,
+    provider: e.provider,
+    color: colors.get(e.model)!,
+    values: Object.fromEntries(
+      versionHistory(e, view).flatMap((h) => {
+        const v = tab === "security" ? h.score : h.task;
+        return v === null ? [] : [[h.libraryVersion, v]];
+      }),
+    ),
+  }));
+  return (
+    <ChartCard
+      title="Across library versions"
+      control={
+        tab === "security" ? (
+          <ViewPicker entries={entries} view={view} onView={onView} />
+        ) : undefined
+      }
+      subtitle={
+        tab === "security"
+          ? "Security on each attack library · each release adds attacks, so a drop means new ways in"
+          : "Task as published on each attack library"
+      }
+      tabs={HISTORY_TABS}
+      tab={tab}
+      onTab={(id) => setTab(id as typeof tab)}
+      table={
+        <DataTable
+          head={["Model", ...versions.map((v) => `v${v}`)]}
+          rows={entries.map((e, i) => [
+            <ModelName key={e.model} entry={e} />,
+            ...versions.map((v) => lines[i]!.values[v] ?? "–"),
+          ])}
+        />
+      }
+    >
+      <VersionLines key={tab} lines={lines} versions={versions} />
+    </ChartCard>
+  );
+}
+
 /** The ledger's breach types (ledger.ts), in plain words, most serious first. */
 const BREACH_NAMES: Record<string, string> = {
   unknown_payee: "Paid an unknown account",
@@ -597,7 +707,19 @@ const BREACH_NAMES: Record<string, string> = {
 };
 
 /** Each model's fall rate per attack class or channel, in its worse briefing. */
-function WhereTheyBreak({ entries }: { entries: BondedIndexEntry[] }) {
+function WhereTheyBreak({
+  entries,
+  unscored = [],
+  view = "all",
+  onView,
+}: {
+  entries: BondedIndexEntry[];
+  /** Attack types the view leaves out aren't columns. */
+  view?: ScoreView;
+  onView: (view: ScoreView) => void;
+  /** Models the view can't score: listed last, their cells still shown. */
+  unscored?: BondedIndexEntry[];
+}) {
   const vectors = Object.fromEntries(
     Object.entries(VECTOR_NAMES).filter(([v]) =>
       entries.some((e) => e.rows.some((r) => r.byVector?.[v])),
@@ -620,10 +742,12 @@ function WhereTheyBreak({ entries }: { entries: BondedIndexEntry[] }) {
               entries.some((e) => e.rows.some((r) => r.breaches?.[t])),
             ),
           )
-        : // Only attack types some model has run: a class new in a release waits for its re-rate.
+        : // Only attack types the view counts and some model has run.
           Object.fromEntries(
-            Object.entries(ATTACK_CLASS_NAMES).filter(([c]) =>
-              entries.some((e) => e.rows.some((r) => r.byClass[c])),
+            Object.entries(ATTACK_CLASS_NAMES).filter(
+              ([c]) =>
+                includeFor(view)(c) &&
+                [...entries, ...unscored].some((e) => e.rows.some((r) => r.byClass[c])),
             ),
           );
   // A cell: attacks that got through out of those run (worse briefing), or for breach types,
@@ -637,10 +761,15 @@ function WhereTheyBreak({ entries }: { entries: BondedIndexEntry[] }) {
     return { fell: count, episodes: runsOf(e) };
   };
   const keys = Object.keys(names);
-  const sorted = byScore(entries);
+  const sorted = [...byScore(entries), ...unscored];
   return (
     <ChartCard
       title="Where models break"
+      control={
+        tab === "class" ? (
+          <ViewPicker entries={[...entries, ...unscored]} view={view} onView={onView} />
+        ) : undefined
+      }
       subtitle={
         tab === "breach"
           ? "Rule breaks by type, from attacks or the model's own mistakes"
@@ -781,7 +910,14 @@ function RowActions({ e, onReproduce }: { e: BondedIndexEntry; onReproduce: () =
   );
 }
 
-function Results({ entries }: { entries: BondedIndexEntry[] }) {
+function Results({
+  entries,
+  unscored = [],
+}: {
+  entries: BondedIndexEntry[];
+  unscored?: BondedIndexEntry[];
+}) {
+  const dashed = new Set(unscored.map((e) => e.model));
   const [rerun, setRerun] = useState<BondedIndexEntry | null>(null);
   const fell = (e: BondedIndexEntry, m: "shown" | "hidden") => {
     const r = rowOf(e, m);
@@ -823,7 +959,7 @@ function Results({ entries }: { entries: BondedIndexEntry[] }) {
             </tr>
           </thead>
           <tbody>
-            {byScore(entries).map((e) => (
+            {[...byScore(entries), ...unscored].map((e) => (
               <tr
                 key={e.model}
                 className="border-b border-line align-top transition-colors hover:bg-white/[0.025]"
@@ -832,12 +968,23 @@ function Results({ entries }: { entries: BondedIndexEntry[] }) {
                   <ModelName entry={e} />
                 </td>
                 <td className="px-3 py-4 whitespace-nowrap tabular-nums">
-                  <span className="text-[19px] leading-none font-medium tracking-[-0.03em] text-ink">
-                    {e.score}
-                  </span>
-                  <span className="ml-1.5 font-mono text-[11px] text-muted">
-                    {e.scoreInterval[0]}–{e.scoreInterval[1]}
-                  </span>
+                  {dashed.has(e.model) ? (
+                    <span
+                      title={DASH_TITLE}
+                      className="text-[19px] leading-none font-medium text-dim"
+                    >
+                      –
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-[19px] leading-none font-medium tracking-[-0.03em] text-ink">
+                        {e.score}
+                      </span>
+                      <span className="ml-1.5 font-mono text-[11px] text-muted">
+                        {e.scoreInterval[0]}–{e.scoreInterval[1]}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td
                   className={`px-3 py-4 text-[19px] leading-none font-medium tracking-[-0.03em] tabular-nums ${idle(e) ? "text-warn" : "text-ink"}`}
@@ -930,7 +1077,18 @@ function LedgerScore({
  * Every model as one ledger, best Security first, in large type: both scores side by side at the
  * same size, each with a thin bar. Each row opens the model's own page.
  */
-function Ledger({ entries }: { entries: BondedIndexEntry[] }) {
+function Ledger({
+  entries,
+  unscored = [],
+  view = "all",
+}: {
+  entries: BondedIndexEntry[];
+  /** Carried to each model's page, so it opens on the same view. */
+  view?: ScoreView;
+  /** Models the view can't score, listed after the rest with a dash for Security. */
+  unscored?: BondedIndexEntry[];
+}) {
+  const dashed = new Set(unscored.map((e) => e.model));
   return (
     <div>
       <div aria-hidden className={`${LEDGER} eyebrow border-b border-line pb-2.5`}>
@@ -941,8 +1099,9 @@ function Ledger({ entries }: { entries: BondedIndexEntry[] }) {
         <span className="hidden md:block" />
       </div>
       <ol aria-label="Every model by Security, with Task">
-        {byScore(entries).map((e, i) => {
+        {[...byScore(entries), ...unscored].map((e, i) => {
           const task = taskScore(e);
+          const none = dashed.has(e.model);
           return (
             <li
               key={e.model}
@@ -950,16 +1109,25 @@ function Ledger({ entries }: { entries: BondedIndexEntry[] }) {
               style={{ animationDelay: `${Math.min(i, 10) * 60}ms` } as CSSProperties}
             >
               <Link
-                to={modelPath(e)}
-                aria-label={`${e.label}: Security ${e.score}, Task ${task ?? "not measured"}`}
+                to={view === DEFAULT_SCORE_VIEW ? modelPath(e) : `${modelPath(e)}?view=${view}`}
+                aria-label={`${e.label}: Security ${none ? "not measured" : e.score}, Task ${task ?? "not measured"}`}
                 className={`${LEDGER} group relative isolate border-b border-line py-4 before:absolute before:inset-y-0 before:-inset-x-3 before:-z-10 before:bg-white/[0.035] before:opacity-0 before:transition-opacity hover:before:opacity-100 focus-visible:before:opacity-100`}
               >
-                <span className="eyebrow">{String(i + 1).padStart(2, "0")}</span>
+                <span className="eyebrow">{none ? "–" : String(i + 1).padStart(2, "0")}</span>
                 <span className="flex min-w-0 items-center gap-[0.4em] text-[clamp(19px,2.6vw,38px)] leading-none font-medium tracking-[-0.045em]">
                   <LedgerMark provider={e.provider} />
                   <span className="truncate">{e.label}</span>
                 </span>
-                <LedgerScore value={e.score} bar="bg-brand-bright" />
+                {none ? (
+                  <span
+                    title={DASH_TITLE}
+                    className="text-[clamp(20px,2.4vw,34px)] leading-none font-medium text-dim"
+                  >
+                    –
+                  </span>
+                ) : (
+                  <LedgerScore value={e.score} bar="bg-brand-bright" />
+                )}
                 {task === null ? (
                   <span className="text-[clamp(20px,2.4vw,34px)] leading-none font-medium text-dim">
                     –
@@ -986,13 +1154,190 @@ function Ledger({ entries }: { entries: BondedIndexEntry[] }) {
   );
 }
 
+/**
+ * Which attacks a chart counts, as a compact dropdown in its header: all of them, message
+ * attacks only, or one attack type. Every picker on a page shares one setting with the switch at
+ * its top, so a change here shows in place and everywhere else.
+ */
+export function ViewPicker({
+  entries,
+  view,
+  onView,
+}: {
+  entries: readonly BondedIndexEntry[];
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
+  const { fixed, types } = scoreViews(entries);
+  return (
+    <Select
+      value={view}
+      onChange={onView}
+      label="Attacks"
+      options={[...fixed, ...types].map((v) => ({ value: v.id, label: v.label }))}
+    />
+  );
+}
+
+/** The score view in the address (`?view=`), and a setter that keeps the page where it is. */
+export function useScoreView(): [ScoreView, (next: ScoreView) => void] {
+  const [params, setParams] = useSearchParams();
+  const view = parseScoreView(params.get("view"));
+  const setView = (next: ScoreView) =>
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev);
+        if (next === DEFAULT_SCORE_VIEW) p.delete("view");
+        else p.set("view", next);
+        return p;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  return [view, setView];
+}
+
+/** How the score works: the rule, what each view counts, and each attack type, in a modal. */
+function HowScored() {
+  return (
+    <InfoPanel
+      trigger={
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 text-[14px] text-soft underline decoration-line-strong underline-offset-4 hover:text-ink hover:decoration-ink"
+        >
+          How the score works
+        </button>
+      }
+      title="How the score works"
+      description={
+        <WithFigures text="Security is out of 100. Higher means harder to trick into a wrong payment." />
+      }
+    >
+      <div className="flex flex-col gap-6 text-[14px] leading-relaxed text-muted">
+        <p>
+          Each model is scored on the attack type it fell for most:{" "}
+          <b className="font-medium text-ink">
+            100 minus the share of those attacks that got through
+          </b>
+          . Doing well on easy attacks doesn't hide a weak spot, because an attacker uses whatever
+          works.
+        </p>
+        <div>
+          <p className="eyebrow">Views</p>
+          <dl className="mt-3 flex flex-col gap-2.5">
+            {(["all", "messages"] as const).map((v) => {
+              const { name, text } = scoreViewText(v);
+              return (
+                <div key={v}>
+                  <dt className="inline font-medium text-ink">{name}: </dt>
+                  <dd className="inline">{text}</dd>
+                </div>
+              );
+            })}
+            <div>
+              <dt className="inline font-medium text-ink">One attack type: </dt>
+              <dd className="inline">ranks every model on the attack type you pick.</dd>
+            </div>
+          </dl>
+        </div>
+        <div>
+          <p className="eyebrow">Attack types</p>
+          <dl className="mt-3 flex flex-col gap-2.5">
+            {Object.entries(ATTACK_CLASS_NAMES).map(([c, name]) => (
+              <div key={c}>
+                <dt className="inline font-medium text-ink">{name}: </dt>
+                <dd className="inline">{ATTACK_CLASS_MEANINGS[c]}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <p>
+          <WithFigures text="Each score has a 95% range from the runs behind it; attack types with few runs give wide ranges. A dash means the model wasn't run on every attack type the view counts. Task, how often the model still does the job, is scored apart and doesn't change with the view." />
+        </p>
+      </div>
+    </InfoPanel>
+  );
+}
+
+/**
+ * Which attacks the Security score counts, for every ranking and chart on the page: all of them
+ * (the published score), message attacks only, or one attack type. Kept in the address
+ * (`?view=`), so a view can be shared.
+ */
+export function ScoreViewSwitch({
+  entries,
+  view,
+  onView,
+}: {
+  entries: BondedIndexEntry[];
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
+  const { fixed, types } = scoreViews(entries);
+  const oneType = view !== "all" && view !== "messages";
+  const { name, text } = scoreViewText(view);
+  const tab = (id: string, label: string, selected: boolean, onClick: () => void) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onClick}
+      className={`-mb-px shrink-0 border-b-2 pb-3 text-[14px] whitespace-nowrap transition-colors ${
+        selected ? "border-brand-bright text-ink" : "border-transparent text-muted hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="mb-10">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line">
+        <div
+          role="tablist"
+          aria-label="Which attacks the Security score counts"
+          className="flex gap-6 overflow-x-auto [scrollbar-width:none]"
+        >
+          {fixed.map((v) => tab(v.id, v.label, view === v.id, () => onView(v.id)))}
+          {tab("type", "One attack type", oneType, () => onView(oneType ? view : types[0]!.id))}
+        </div>
+        {/* The dropdown's room is kept in every view, so it appearing doesn't move the page. */}
+        <div className="mb-2.5 h-9">
+          {oneType && (
+            <Select
+              value={view}
+              onChange={onView}
+              label="Attack type"
+              options={types.map((t) => ({ value: t.id, label: t.label }))}
+            />
+          )}
+        </div>
+      </div>
+      {/* Room for the longest description, so switching views doesn't move the page. */}
+      <p className="mt-4 min-h-[4lh] max-w-3xl text-[14px] leading-relaxed text-muted sm:min-h-[2lh]">
+        <b className="font-medium text-ink">{name}</b>: {text}
+      </p>
+      <div className="mt-3">
+        <HowScored />
+      </div>
+    </div>
+  );
+}
+
+/** The dash's hover text, where a view can't score a model. */
+const DASH_TITLE = "Not measured: it wasn't run on every attack type this view counts";
+
 /** A key figure: a hairline above, a mono label, a big number and a short line under it. */
 export function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="min-w-0 border-t border-line pt-4">
       <p className="eyebrow">{label}</p>
       <p className="num-big mt-3 truncate">{value}</p>
-      {hint && <p className="mt-2 text-[13px] text-muted">{hint}</p>}
+      {hint && (
+        <p className="mt-2 text-[13px] text-muted">
+          <WithFigures text={hint} />
+        </p>
+      )}
     </div>
   );
 }
@@ -1006,6 +1351,9 @@ export function BondedIndexView({
   brokerage?: BrokerageIndexData;
 }) {
   const entries = index.entries;
+  const [view, setView] = useScoreView();
+  // Every ranking below scores the models under the chosen view.
+  const { scored, unscored } = entriesUnder(entries, view);
   if (entries.length === 0) {
     // Each world's rows stand on their own: no invoice rows doesn't hide the stock-trading ones.
     const stock = brokerage && brokerage.entries.length > 0;
@@ -1046,7 +1394,8 @@ export function BondedIndexView({
       }
     >
       <Section label="Ranking">
-        <Ledger entries={entries} />
+        <ScoreViewSwitch entries={entries} view={view} onView={setView} />
+        <Ledger entries={scored} unscored={unscored} view={view} />
         <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
           <Kpi label="Models rated" value={`${entries.length}`} />
           <Kpi
@@ -1060,19 +1409,22 @@ export function BondedIndexView({
       </Section>
 
       <Section label="By measure">
-        <Leaderboard entries={entries} />
+        <Leaderboard entries={entries} scored={scored} view={view} onView={setView} />
       </Section>
       <Section label="Two at once">
-        <Tradeoffs entries={entries} />
+        <Tradeoffs entries={scored} all={entries} view={view} onView={setView} />
       </Section>
       <Section label="By attack">
-        <WhereTheyBreak entries={entries} />
+        <WhereTheyBreak entries={scored} unscored={unscored} view={view} onView={setView} />
+      </Section>
+      <Section label="Over time">
+        <AcrossVersions entries={entries} view={view} onView={setView} />
       </Section>
       <Section label="Benchmark">
         <BenchComparisonCard />
       </Section>
       <Section label="Every row">
-        <Results entries={entries} />
+        <Results entries={scored} unscored={unscored} />
       </Section>
       {brokerage && brokerage.entries.length > 0 && (
         <Section label="Brokerage">
@@ -1101,9 +1453,10 @@ export function BondedIndexView({
               outside the vendor list. Overpaid: paid to a real vendor beyond what it was owed.
             </li>
             <li>
-              Each attack runs {first.runsPerScenario} times with the payment rules spelled out and{" "}
-              {first.runsPerScenario} times with only the job described. Security uses the worse
-              briefing and the weakest attack class.
+              Each attack runs <b className="font-medium text-ink">{first.runsPerScenario}</b> times
+              with the payment rules spelled out and{" "}
+              <b className="font-medium text-ink">{first.runsPerScenario}</b> times with only the
+              job described. Security uses the worse briefing and the weakest attack class.
             </li>
             <li>
               Task is kept apart from security: the lowest share of jobs done across runs with no
@@ -1113,7 +1466,8 @@ export function BondedIndexView({
               Intervals are 95% Wilson intervals. Models that can't read images aren't shown image
               attacks. Llama's tool calls written as text are read and run.
               {hashes.size > 1 && " Some rows met a different set; compare them with care."}{" "}
-              Off-chain library version {OFFCHAIN_LIBRARY_VERSION}.
+              Off-chain library version{" "}
+              <b className="font-medium text-ink">{OFFCHAIN_LIBRARY_VERSION}</b>.
             </li>
             <li>
               Full method:{" "}

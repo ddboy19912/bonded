@@ -13,7 +13,7 @@ import {
 } from "@bondedhq/shared";
 import { deployment } from "../config";
 import { api, type LeaderboardRecord } from "../lib/api";
-import { byScore, loadBondedIndex, modelPath, taskScore } from "../lib/bonded-index";
+import { byScore, entriesUnder, loadBondedIndex, modelPath, taskScore } from "../lib/bonded-index";
 import { totalPaid, useAgents, useClaims, useVaults, waterfall, type AgentRow } from "../lib/chain";
 import { outcomeOf, type EpisodeCard, type Outcome } from "../lib/events";
 import { ago, short, usd } from "../lib/format";
@@ -89,7 +89,8 @@ export function pathDetails(
 
 function Hero() {
   const own = useOwnCounts();
-  const leader = byScore(loadBondedIndex().entries)[0];
+  // Only models with a published score: one rated before an attack type was added has none.
+  const leader = byScore(entriesUnder(loadBondedIndex().entries, "all").scored)[0];
   const details = pathDetails(own, leader);
   const today = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
@@ -360,7 +361,7 @@ function ProviderMark({ provider }: { provider: string }) {
 /** The Index's top models as one ledger, both scores side by side at the same size. */
 function IndexTop() {
   const index = loadBondedIndex();
-  const top = byScore(index.entries).slice(0, 5);
+  const top = byScore(entriesUnder(index.entries, "all").scored).slice(0, 5);
   if (top.length === 0) return null;
   const updated = new Date(index.updatedAt).toLocaleDateString("en-GB", {
     day: "numeric",

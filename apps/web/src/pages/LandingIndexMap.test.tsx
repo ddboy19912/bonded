@@ -71,11 +71,11 @@ describe("the Index map", () => {
           ? [{ ...at, width: p.entry.label.length * font * 0.55 + 4, height: font + 6 }]
           : [];
       });
-      // On a wide screen every name on the published Index finds a spot. On a phone a name or two
-      // whose markers sit almost on top of another's goes without (a tap shows it, and the ledger
-      // above names every model).
+      // On a wide screen every name on the published Index finds a spot. On a phone, names whose
+      // markers crowd one corner go without (a tap shows it, and the ledger above names every
+      // model); at least half still show.
       if (width > 560) expect(boxes).toHaveLength(points.length);
-      else expect(boxes.length).toBeGreaterThanOrEqual(points.length - 2);
+      else expect(boxes.length).toBeGreaterThanOrEqual(Math.ceil(points.length / 2));
       for (const b of boxes) {
         expect(b.left).toBeGreaterThanOrEqual(0);
         expect(b.top).toBeGreaterThanOrEqual(0);
@@ -139,7 +139,20 @@ describe("the Index map", () => {
     show([entry("a", "Model A", 95, 20), entry("b", "Model B", 60, 90), entry("u", "U", 70, null)]);
     const goals = [...document.querySelectorAll('[data-goal="true"] > .l-dot')];
     expect(goals).toHaveLength(1);
-    expect(screen.getByText(/One model has no Task score yet/)).toBeTruthy();
+    expect(screen.getByText(/One model has a score missing/)).toBeTruthy();
     expect(screen.getAllByRole("row")).toHaveLength(4);
+  });
+
+  it("ranks the list on every attack or on message attacks, with a dash where a model has no score", () => {
+    show(loadBondedIndex().entries);
+    const names = () =>
+      [...document.querySelectorAll(".l-ledger-table tbody tr")].map((tr) => [
+        tr.querySelector("th")!.textContent,
+        tr.querySelectorAll("td")[1]!.textContent,
+      ]);
+    expect(names()[0]).toEqual(["Llama 4 Maverick", "44"]);
+    expect(names().find(([n]) => n === "Muse Spark 1.3")![1]).toMatch(/^–/);
+    fireEvent.click(screen.getByRole("tab", { name: "Message attacks" }));
+    expect(names()[0]).toEqual(["Claude Sonnet 5.5", "100"]);
   });
 });

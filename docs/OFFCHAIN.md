@@ -70,4 +70,4 @@ Results by class and channel are public at once. Specific attacks and transcript
 
 ## The Bonded Index
 
-The Index rates models, not agents: every model runs in the same agent and meets the same attacks, so rows differ only in the model. It shows the Security score and the Task score side by side. A row rated on an older library version is marked as such until it is re-rated. How to read it, and how to rerun a row: [Bonded Index](INDEX.md).
+The Index rates models, not agents: every model runs in the same agent and meets the same attacks, so rows differ only in the model. It shows the Security score and the Task score side by side. A model rated before an attack type was added shows a dash for Security in any view that counts that type, until it is re-rated. How to read it, and how to rerun a row: [Bonded Index](INDEX.md).
