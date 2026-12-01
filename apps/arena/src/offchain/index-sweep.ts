@@ -228,6 +228,18 @@ export const INDEX_TRACES_DIR = fileURLToPath(
 );
 
 /**
+ * Where a sweep keeps each model's finished episodes while it runs (gitignored, progress.ts), so
+ * a run stopped by a usage limit or an empty balance picks up where it stopped. A model's file is
+ * deleted once its row is written.
+ */
+export const INDEX_PROGRESS_DIR = fileURLToPath(
+  new URL("../../ratings/index-progress", import.meta.url),
+);
+
+/** A model's progress file in INDEX_PROGRESS_DIR. */
+export const sweepProgressFile = (model: string) => `${indexModelSlug(model)}.jsonl`;
+
+/**
  * One model's sweep as a file: the model, when it ran, and every episode with its row. Image
  * data is replaced by its size; the seeds hold the pictures.
  */

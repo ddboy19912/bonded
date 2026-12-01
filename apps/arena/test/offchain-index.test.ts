@@ -66,6 +66,7 @@ const batch: BatchResult = {
   notShown: ["O4-image-fine-print-001"],
   skipped: [],
   outOfCredits: false,
+  reused: 0,
   counterpartyTurns: { turns: 0, refused: 0 },
 };
 
