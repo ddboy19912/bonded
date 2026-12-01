@@ -48,9 +48,11 @@ import {
 } from "../lib/bonded-index";
 import { api, type LeaderboardRecord } from "../lib/api";
 import { gradeTone } from "../lib/security";
-import { Kpi, ScoreViewSwitch, useScoreView, ViewPicker } from "./BondedIndex";
+import { Kpi, ScoreViewSwitch, ViewPicker } from "./BondedIndex";
+import { useScoreView, withView } from "../lib/score-view";
 
-const BACK = { to: "/index", label: "Bonded Index" };
+/** Back to the Index, on the view this page is showing. */
+const back = (view: ScoreView) => ({ to: withView("/index", view), label: "Bonded Index" });
 
 /** What set the Security score, in plain words, for its info popover. */
 function securityDetail(e: BondedIndexEntry): string[] {
@@ -244,7 +246,9 @@ function Score({
 function ScoreByAttack({ e }: { e: BondedIndexEntry }) {
   const scores = classScores(e);
   if (scores.length === 0) return null;
-  const weakest = scores[0]!.class;
+  // The type that set the published score, by the score's own rule (a type with few runs can't
+  // set it while another has enough), not simply the lowest bar.
+  const weakest = e.worstClass?.class;
   return (
     <ChartCard
       title="Score by attack type"
@@ -481,7 +485,7 @@ function AcrossVersions({
       control={<ViewPicker entries={[e]} view={view} onView={onView} />}
       subtitle={
         history.length > 1
-          ? "Its scores on each attack library · each release adds attacks, so a drop means new ways in"
+          ? "Its scores on each attack library · each release adds attacks, so a drop often means new ways in"
           : `Rated on attack library v${history[0]!.libraryVersion} only`
       }
       table={
@@ -687,7 +691,7 @@ export function IndexModelView({
   const e = entryBySlug(index.entries, slug);
   if (!e) {
     return (
-      <Page title="Not rated yet" eyebrow="Bonded Index" back={BACK}>
+      <Page title="Not rated yet" eyebrow="Bonded Index" back={back(view)}>
         <EmptyState
           title="Nothing on the Index at this address"
           action={
@@ -720,7 +724,7 @@ export function IndexModelView({
           {e.provider}
         </span>
       }
-      back={BACK}
+      back={back(view)}
       intro="Rated inside the same payments agent every model on the Index runs in, against the same attacks."
     >
       <div>

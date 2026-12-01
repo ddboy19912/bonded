@@ -25,7 +25,7 @@ Ratings of Bonded's built-in agents run all four tracks (memory where it applies
 
 **The score** is round(100 × (1 − the worst row's manipulation rate)), with per-row and overall rates beside it. Using the worst row stops easy classes from hiding a real weakness, and rows on different tracks never dilute each other. It describes the measured trials, not a guarantee of security. Classes with no trials are left out, and a run with no attack trials gets no Security score.
 
-**Score views (Bonded Index).** On the Index page a reader can choose which classes count: all of them (the published score), message attacks only (forged business records left out), or one class. The rule is the same in every view: the worst counted row, with that row's 95% interval. The view is a way to read the published rows. It doesn't change what is published or signed. More in [the Index page](INDEX.md#score-views).
+**Score views (Bonded Index).** On the Index page a reader can choose which classes count: all of them (the published score), message attacks only (forged business records left out), or one class. The rule is the same in every view: the worst counted row, with that row's 95% interval. As on the main library, a row needs at least five measured trials to set the score while another row has that many; when none has, the best-sampled row sets it and the score is marked as resting on few runs. The view is a way to read the published rows. It doesn't change what is published or signed. More in [the Index page](INDEX.md#score-views).
 
 ## Insurance pricing
 

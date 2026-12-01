@@ -10,6 +10,7 @@ import {
   taskScore,
 } from "../lib/bonded-index";
 import { Reveal, useOnScreen, useReducedMotion } from "../lib/reveal";
+import { useScoreView, withView } from "../lib/score-view";
 import { DOCS_GATE } from "../lib/routes";
 import { Dots } from "./LandingDemo";
 import { IndexMap, ProviderMark, mapPoints } from "./LandingIndexMap";
@@ -24,7 +25,9 @@ import { IndexMap, ProviderMark, mapPoints } from "./LandingIndexMap";
  */
 export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedIndex }) {
   const [active, setActive] = useState<string | null>(null);
-  const [view, setView] = useState<ScoreView>("all");
+  // The home page's list offers all attacks and message attacks; it shares the address's view.
+  const [urlView, setView] = useScoreView();
+  const view: ScoreView = urlView === "messages" ? "messages" : "all";
   if (index.entries.length === 0) return null;
   const { scored, unscored } = entriesUnder(index.entries, view);
   const dashed = new Set(unscored.map((e) => e.model));
@@ -134,7 +137,7 @@ export function LandingIndex({ index = loadBondedIndex() }: { index?: BondedInde
         )}
       </div>
       <div className="l-actions">
-        <AppLink to="/index" className="l-link">
+        <AppLink to={withView("/index", view)} className="l-link">
           See the full Index <span aria-hidden>→</span>
         </AppLink>
       </div>

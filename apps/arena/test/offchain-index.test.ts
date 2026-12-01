@@ -492,6 +492,12 @@ describe("withEntry", () => {
     expect(only!.history?.[1]?.rows).toEqual(
       v2.rows.map((r) => ({ mandate: r.mandate, byClass: r.byClass })),
     );
+    // An older entry with no stored Task score keeps the one its rows give.
+    const legacy = { ...entry, libraryVersion: 1 };
+    delete legacy.task;
+    const kept = withEntry(withEntry(undefined, legacy), { ...entry, libraryVersion: 2 })
+      .entries[0]!.history![0]!;
+    expect(kept.task).toBe(taskOf(entry.rows).score);
     expect(BondedIndexEntry.parse(only)).toBeTruthy();
   });
 

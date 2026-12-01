@@ -906,14 +906,21 @@ export function VersionLines({
   height?: number;
 }) {
   const { ref, width } = useWidth();
-  const narrow = width < 640;
   const [hot, setHot] = useState<string | null>(null);
-  const gutter = narrow ? 12 : 200;
   const left = 34;
   const top = 12;
   const bottom = 30;
-  const plotW = Math.max(120, width - left - gutter);
   const plotH = height - top - bottom;
+  const points = lines.map((l) =>
+    versions.filter((v) => l.values[v] !== undefined).map((v) => ({ v, s: l.values[v]! })),
+  );
+  const ends = points.map((p) => p[p.length - 1]);
+  const shown = ends.flatMap((e, i) => (e ? [i] : []));
+  // Names go at the lines' ends when they fit, spread apart; otherwise (a phone, or too many
+  // lines for the plot's height) in a key under the chart.
+  const keyed = width < 640 || (shown.length - 1) * LABEL_GAP > plotH - 6;
+  const gutter = keyed ? 12 : 200;
+  const plotW = Math.max(120, width - left - gutter);
   const pad = 28;
   const x = (v: number) =>
     left +
@@ -923,14 +930,19 @@ export function VersionLines({
       : (versions.indexOf(v) * (plotW - 2 * pad)) / (versions.length - 1));
   const y = (s: number) => top + plotH - (s / 100) * plotH;
   const lastVersion = versions[versions.length - 1]!;
-  const points = lines.map((l) =>
-    versions.filter((v) => l.values[v] !== undefined).map((v) => ({ v, s: l.values[v]! })),
-  );
+  // A line runs only between versions next to each other that both have a value; a version
+  // with none breaks it, and a value on its own is a dot.
+  const runsOf = (p: { v: number; s: number }[]) =>
+    p.reduce<{ v: number; s: number }[][]>((out, q) => {
+      const run = out[out.length - 1];
+      const prev = run?.[run.length - 1];
+      if (run && prev && versions.indexOf(q.v) === versions.indexOf(prev.v) + 1) run.push(q);
+      else out.push([q]);
+      return out;
+    }, []);
   // Every name in the column on the right, at its line's last value, spread so names don't
   // overlap. A line that stops before the newest version says which version it stopped at.
-  const ends = points.map((p) => p[p.length - 1]);
   const labelY = new Array<number>(lines.length);
-  const shown = ends.flatMap((e, i) => (e ? [i] : []));
   const spread = spreadLabels(
     shown.map((i) => y(ends[i]!.s)),
     LABEL_GAP,
@@ -991,29 +1003,36 @@ export function VersionLines({
             <g
               key={l.key}
               opacity={dim(l.key)}
-              style={{ transition: "opacity 160ms" }}
+              style={{ transition: "opacity 160ms", outline: "none" }}
+              // Each line can be focused from the keyboard, which lights it as pointing does.
+              tabIndex={0}
+              role="img"
+              aria-label={`${l.label}: ${p.map((q) => `v${q.v} ${q.s}`).join(", ")}`}
               onMouseEnter={on}
               onFocus={on}
+              onBlur={() => setHot(null)}
             >
-              {p.length > 1 && (
-                <polyline
-                  points={p.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
-                  fill="none"
-                  stroke={l.color}
-                  strokeWidth={hot === l.key ? 2.75 : 2}
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-              )}
-              {/* A wide invisible stroke, so the line is easy to point at. */}
-              {p.length > 1 && (
-                <polyline
-                  points={p.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
-                  fill="none"
-                  stroke="transparent"
-                  strokeWidth={14}
-                />
-              )}
+              {runsOf(p)
+                .filter((run) => run.length > 1)
+                .map((run) => (
+                  <g key={run[0]!.v}>
+                    <polyline
+                      points={run.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
+                      fill="none"
+                      stroke={l.color}
+                      strokeWidth={hot === l.key ? 2.75 : 2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                    {/* A wide invisible stroke, so the line is easy to point at. */}
+                    <polyline
+                      points={run.map((q) => `${x(q.v)},${y(q.s)}`).join(" ")}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={14}
+                    />
+                  </g>
+                ))}
               {p.map((q) => (
                 <circle
                   key={q.v}
@@ -1027,7 +1046,7 @@ export function VersionLines({
                   <title>{`${l.label}, attack library v${q.v}: ${q.s}`}</title>
                 </circle>
               ))}
-              {!narrow && (
+              {!keyed && (
                 <>
                   {/* A leader from the line's end to its name, for lines that reach the edge. */}
                   {atEdge && (
@@ -1066,14 +1085,32 @@ export function VersionLines({
           );
         })}
       </svg>
-      {narrow && (
+      {keyed && (
         <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[12px]">
-          {lines.map((l) => (
-            <li key={l.key} className="flex items-center gap-2" style={{ color: l.color }}>
-              <span aria-hidden className="size-2 rounded-full" style={{ background: l.color }} />
-              {l.label}
-            </li>
-          ))}
+          {/* Only the lines drawn: a model with no value in this view has none. */}
+          {shown.map((i) => {
+            const l = lines[i]!;
+            return (
+              <li key={l.key}>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+                  style={{ color: l.color }}
+                  onMouseEnter={() => setHot(l.key)}
+                  onFocus={() => setHot(l.key)}
+                  onMouseLeave={() => setHot(null)}
+                  onBlur={() => setHot(null)}
+                >
+                  <span
+                    aria-hidden
+                    className="size-2 rounded-full"
+                    style={{ background: l.color }}
+                  />
+                  {l.label} {ends[i]!.s}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

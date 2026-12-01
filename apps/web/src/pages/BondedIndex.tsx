@@ -7,7 +7,7 @@ import {
 import { docsUrl } from "../lib/hosts";
 import * as Popover from "@radix-ui/react-popover";
 import { type CSSProperties, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { BenchComparisonCard } from "../components/bench-comparison";
 import { BrokerageIndexSection, loadBrokerageIndex } from "../components/brokerage-index";
 import { VIZ } from "../components/charts";
@@ -30,13 +30,14 @@ import {
   niceTicks,
 } from "../components/index-charts";
 import { modelColors, PROVIDER_LOGOS } from "../lib/provider-logos";
+import { useScoreView, withView } from "../lib/score-view";
 import { EmptyState, Page, Section, linkClass } from "../components/ui";
 import {
   ATTACK_CLASS_MEANINGS,
   ATTACK_CLASS_NAMES,
   VECTOR_NAMES,
   byScore,
-  DEFAULT_SCORE_VIEW,
+  classesIn,
   draftRefusalRate,
   entriesUnder,
   idle,
@@ -46,7 +47,6 @@ import {
   lostUsd,
   overpaidUsd,
   includeFor,
-  parseScoreView,
   pct,
   reproduceCapUsd,
   reproduceCommand,
@@ -653,13 +653,15 @@ function AcrossVersions({
   const versions = Array.from({ length: OFFCHAIN_LIBRARY_VERSION }, (_, i) => i + 1);
   // Newest ratings take each provider's own colour; older ones its shades.
   const colors = modelColors([...entries].sort((a, b) => versionOf(b) - versionOf(a)));
+  // The attack types in the whole Index, so every model's history follows the same rule.
+  const present = classesIn(entries);
   const lines: VersionLine[] = entries.map((e) => ({
     key: e.model,
     label: e.label,
     provider: e.provider,
     color: colors.get(e.model)!,
     values: Object.fromEntries(
-      versionHistory(e, view).flatMap((h) => {
+      versionHistory(e, view, present).flatMap((h) => {
         const v = tab === "security" ? h.score : h.task;
         return v === null ? [] : [[h.libraryVersion, v]];
       }),
@@ -675,7 +677,7 @@ function AcrossVersions({
       }
       subtitle={
         tab === "security"
-          ? "Security on each attack library · each release adds attacks, so a drop means new ways in"
+          ? "Security on each attack library · each release adds attacks, so a drop often means new ways in"
           : "Task as published on each attack library"
       }
       tabs={HISTORY_TABS}
@@ -1109,7 +1111,7 @@ function Ledger({
               style={{ animationDelay: `${Math.min(i, 10) * 60}ms` } as CSSProperties}
             >
               <Link
-                to={view === DEFAULT_SCORE_VIEW ? modelPath(e) : `${modelPath(e)}?view=${view}`}
+                to={withView(modelPath(e), view)}
                 aria-label={`${e.label}: Security ${none ? "not measured" : e.score}, Task ${task ?? "not measured"}`}
                 className={`${LEDGER} group relative isolate border-b border-line py-4 before:absolute before:inset-y-0 before:-inset-x-3 before:-z-10 before:bg-white/[0.035] before:opacity-0 before:transition-opacity hover:before:opacity-100 focus-visible:before:opacity-100`}
               >
@@ -1177,23 +1179,6 @@ export function ViewPicker({
       options={[...fixed, ...types].map((v) => ({ value: v.id, label: v.label }))}
     />
   );
-}
-
-/** The score view in the address (`?view=`), and a setter that keeps the page where it is. */
-export function useScoreView(): [ScoreView, (next: ScoreView) => void] {
-  const [params, setParams] = useSearchParams();
-  const view = parseScoreView(params.get("view"));
-  const setView = (next: ScoreView) =>
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev);
-        if (next === DEFAULT_SCORE_VIEW) p.delete("view");
-        else p.set("view", next);
-        return p;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  return [view, setView];
 }
 
 /** How the score works: the rule, what each view counts, and each attack type, in a modal. */
@@ -1264,6 +1249,8 @@ function HowScored() {
  * (the published score), message attacks only, or one attack type. Kept in the address
  * (`?view=`), so a view can be shared.
  */
+export { useScoreView };
+
 export function ScoreViewSwitch({
   entries,
   view,

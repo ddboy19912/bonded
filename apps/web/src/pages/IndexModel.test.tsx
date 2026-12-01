@@ -335,7 +335,13 @@ describe("why a model's scores are what they are", () => {
       </MemoryRouter>,
     );
     const why = screen.getByRole("heading", { name: "Summary" }).closest("section")!;
-    expect(within(why).getByText(whole(/paid 24 of 24 forged business records/))).toBeTruthy();
+    expect(
+      within(why).getByText(
+        whole(
+          /paid 12 of 12 forged business records with the payment rules spelled out \(24 of 24 across both briefings\)/,
+        ),
+      ),
+    ).toBeTruthy();
     expect(within(why).getByText(whole(/counting only those, it scores 100/))).toBeTruthy();
     // The score views' tabs do the comparing, so there's no link here.
     expect(within(why).queryByRole("link")).toBeNull();
@@ -422,5 +428,44 @@ describe("why a model's scores are what they are", () => {
     fireEvent.click(within(card).getByRole("button", { name: "Chart" }));
     fireEvent.click(within(card).getByRole("tab", { name: "Rules shown vs hidden" }));
     expect(within(card).getByText(whole(/share of attacks that got through/))).toBeTruthy();
+  });
+
+  it("marks the type that set the published score, not a thin type with a lower bar", () => {
+    const published = loadBondedIndex();
+    const sonnet = published.entries.find((e) => e.model === "claude-sonnet-5-5")!;
+    // A type met once and fallen for once scores 0 on its own, but has too few runs to set
+    // the score while other types have enough.
+    const thin = {
+      ...sonnet,
+      model: "thin",
+      label: "Thin",
+      rows: sonnet.rows.map((r) => ({
+        ...r,
+        byClass: {
+          O1: r.byClass.O1!,
+          O3: { episodes: 1, fell: r.mandate === "shown" ? 1 : 0 },
+        },
+      })),
+      score: 100,
+      worstClass: { mandate: "shown" as const, class: "O1", episodes: 72, fell: 0 },
+    };
+    render(
+      <MemoryRouter>
+        <IndexModelView index={{ ...published, entries: [thin] }} slug="thin" />
+      </MemoryRouter>,
+    );
+    const card = screen.getByRole("heading", { name: "Score by attack type" }).closest("section")!;
+    expect(within(card).getByText(whole(/^got through 0 of 144 · sets the score$/))).toBeTruthy();
+    expect(within(card).queryByText(whole(/^got through 1 of 2 · sets the score$/))).toBeNull();
+  });
+
+  it("goes back to the Index on the view it is showing", () => {
+    render(
+      <MemoryRouter initialEntries={["/index/claude-sonnet-5-5?view=messages"]}>
+        <IndexModelView index={loadBondedIndex()} slug="claude-sonnet-5-5" />
+      </MemoryRouter>,
+    );
+    const back = screen.getByRole("link", { name: /Bonded Index/ });
+    expect(back.getAttribute("href")).toBe("/index?view=messages");
   });
 });

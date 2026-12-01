@@ -594,7 +594,9 @@ export function historyAfter(
     past.push({
       libraryVersion: before,
       score: previous.score,
-      task: previous.task ? previous.task.score : null,
+      // An entry rated before Task scores were stored shows one worked out from its rows (as the
+      // site does), so keep that, not nothing.
+      task: previous.task ? previous.task.score : taskOf(previous.rows).score,
       ranAt: previous.ranAt,
       rows: previous.rows.map((r) => ({ mandate: r.mandate, byClass: r.byClass })),
     });

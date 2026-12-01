@@ -141,3 +141,14 @@ describe("model colours", () => {
     );
   });
 });
+
+describe("model colours past the third", () => {
+  it("never gives two models from one provider the same shade", () => {
+    const colors = modelColors(
+      ["a", "b", "c", "d", "e"].map((model) => ({ model, provider: "Meta" })),
+    );
+    expect(new Set(colors.values()).size).toBe(5);
+    const light = modelColors(["a", "b", "c", "d"].map((model) => ({ model, provider: "Z.ai" })));
+    expect(new Set(light.values()).size).toBe(4);
+  });
+});

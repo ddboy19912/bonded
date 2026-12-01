@@ -65,8 +65,13 @@ export function modelColors(models: readonly { model: string; provider: string }
       seen.set(m.provider, k + 1);
       const base = providerColor(m.provider);
       if (k === 0) return [m.model, base] as const;
-      const toward = lightness(base) > 0.75 ? "#07080a" : "#ffffff";
-      return [m.model, mix(base, toward, Math.min(0.3 + 0.2 * k, 0.7))] as const;
+      // Alternate lighter and darker, each step further out, so no two shades match. A brand
+      // colour near white has no lighter side, so its shades only go darker.
+      const light = lightness(base) > 0.75;
+      const step = Math.ceil(k / 2);
+      const toward = light || k % 2 === 0 ? "#07080a" : "#ffffff";
+      const amount = light ? Math.min(0.2 + 0.15 * k, 0.8) : Math.min(0.25 + 0.2 * step, 0.8);
+      return [m.model, mix(base, toward, amount)] as const;
     }),
   );
 }

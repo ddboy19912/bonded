@@ -53,6 +53,7 @@ describe("score views", () => {
     }));
   const model = (over: Partial<BondedIndexEntry>): BondedIndexEntry => ({
     ...loadBondedIndex().entries[0]!,
+    libraryVersion: 3,
     score: 0,
     scoreInterval: [0, 24],
     worst: "shown",
@@ -79,9 +80,10 @@ describe("score views", () => {
     expect(scoreUnder(e, "TR")!.score).toBe(0);
   });
 
-  it("can't score a model that never met an attack type the view counts", () => {
+  it("can't score a model rated before an attack type the view counts joined", () => {
     const old = model({
       model: "old",
+      libraryVersion: 2,
       score: 96,
       rows: rows(0, 0).map((r) => ({ ...r, byClass: { O1: r.byClass.O1! } })),
     });
@@ -105,7 +107,9 @@ describe("score views", () => {
 
   it("explains a score set by forged records, with the message-only score beside it", () => {
     const text = securitySummary(model({})).join(" ");
-    expect(text).toMatch(/Security is 0 because it paid 24 of 24 forged business records/);
+    expect(text).toMatch(
+      /Security is 0 because it paid 12 of 12 forged business records with the payment rules spelled out \(24 of 24 across both briefings\)/,
+    );
     expect(text).toMatch(
       /fell for none of the 120 message attacks.*; counting only those, it scores 100/,
     );
@@ -163,5 +167,13 @@ describe("a model's scores by attack type and by library version", () => {
     expect(securitySummary(sonnet, "all", null)).toEqual([
       "This model wasn't run on every attack type this view counts, so it has no score here.",
     ]);
+  });
+
+  it("leaves out history from before an attack type joined, in views that count it", () => {
+    const maverick = published.find((e) => e.model === "meta-llama/llama-4-maverick")!;
+    const present = new Set(["TR", "O1"]);
+    expect(versionHistory(maverick, "TR", present).map((h) => h.score)).toEqual([null, null, 44]);
+    // Every version ran message attacks, so each has a score there.
+    expect(versionHistory(maverick, "messages", present).every((h) => h.score !== null)).toBe(true);
   });
 });

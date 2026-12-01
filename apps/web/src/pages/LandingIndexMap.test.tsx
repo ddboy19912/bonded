@@ -155,4 +155,19 @@ describe("the Index map", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Message attacks" }));
     expect(names()[0]).toEqual(["Claude Sonnet 5.5", "100"]);
   });
+
+  it("reads its view from the address, and keeps it on the link to the full Index", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    render(
+      <MemoryRouter initialEntries={["/?view=messages"]}>
+        <LandingIndex index={loadBondedIndex()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("tab", { name: "Message attacks" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("link", { name: /See the full Index/ }).getAttribute("href")).toMatch(
+      /\/index\?view=messages$/,
+    );
+  });
 });
