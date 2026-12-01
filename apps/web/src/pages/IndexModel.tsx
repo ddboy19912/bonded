@@ -127,7 +127,8 @@ function Score({
   const info = useHoverPopover();
   return (
     <div className="min-w-0 border-t border-line pt-4">
-      <div className="flex items-center gap-1.5">
+      {/* Above the number: at full size its letters reach up past their line onto this row. */}
+      <div className="relative z-10 flex items-center gap-1.5">
         <p className="eyebrow">{label}</p>
         <Popover.Root {...info.root}>
           <Popover.Trigger
