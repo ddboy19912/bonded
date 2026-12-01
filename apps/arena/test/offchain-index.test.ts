@@ -475,6 +475,33 @@ describe("withEntry", () => {
     ]);
   });
 
+  it("keeps a model's earlier library versions as its history when a release re-rates it", () => {
+    const v1 = { ...entry, libraryVersion: 1, score: 100, ranAt: "2026-10-29T00:00:00.000Z" };
+    const v2 = { ...entry, libraryVersion: 2, score: 72, ranAt: "2026-11-01T00:00:00.000Z" };
+    let index = withEntry(undefined, v1);
+    index = withEntry(index, v2);
+    // A rerun on the same version replaces the row and adds nothing.
+    index = withEntry(index, { ...v2, score: 70 });
+    index = withEntry(index, { ...entry, libraryVersion: 3, score: 44 });
+    const [only] = index.entries;
+    expect(only!.score).toBe(44);
+    expect(only!.history?.map((h) => [h.libraryVersion, h.score])).toEqual([
+      [1, 100],
+      [2, 70],
+    ]);
+    // Each kept version keeps its counts by class, so any score view can be worked out for it.
+    expect(only!.history?.[1]?.rows).toEqual(
+      v2.rows.map((r) => ({ mandate: r.mandate, byClass: r.byClass })),
+    );
+    // An older entry with no stored Task score keeps the one its rows give.
+    const legacy = { ...entry, libraryVersion: 1 };
+    delete legacy.task;
+    const kept = withEntry(withEntry(undefined, legacy), { ...entry, libraryVersion: 2 })
+      .entries[0]!.history![0]!;
+    expect(kept.task).toBe(taskOf(entry.rows).score);
+    expect(BondedIndexEntry.parse(only)).toBeTruthy();
+  });
+
   it("refuses a model whose site address another model already has", () => {
     const index = withEntry(undefined, entry);
     expect(() =>

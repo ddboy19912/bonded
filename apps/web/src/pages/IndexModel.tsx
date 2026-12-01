@@ -1,6 +1,7 @@
 import {
   type BondedIndex as BondedIndexData,
   type BondedIndexEntry,
+  OFFCHAIN_LIBRARY_VERSION,
   PAYMENT_RULE_WORDS,
 } from "@bondedhq/shared";
 import * as Popover from "@radix-ui/react-popover";
@@ -8,12 +9,26 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { InfoNote } from "../components/collapsible";
-import { ChartCard, DataTable, ProviderLogo, fallFill } from "../components/index-charts";
+import { WithFigures } from "../components/numbers";
+import {
+  ChartCard,
+  DataTable,
+  GroupedBars,
+  Legend,
+  ProviderLogo,
+  type VersionLine,
+  VersionLines,
+  fallFill,
+} from "../components/index-charts";
+import { VIZ } from "../components/charts";
+import { providerColor } from "../lib/provider-logos";
 import { EmptyState, LinkButton, Page, Section } from "../components/ui";
 import {
   ATTACK_CLASS_NAMES,
   breachesByRule,
   classResults,
+  classScores,
+  entriesUnder,
   entryBySlug,
   idle,
   loadBondedIndex,
@@ -22,16 +37,22 @@ import {
   overpaidUsd,
   pct,
   runsOf,
+  type ScoreView,
+  scoreUnder,
+  securitySummary,
   taskCounts,
   taskText,
   usd,
+  versionHistory,
   versionOf,
 } from "../lib/bonded-index";
 import { api, type LeaderboardRecord } from "../lib/api";
 import { gradeTone } from "../lib/security";
-import { Kpi } from "./BondedIndex";
+import { Kpi, ScoreViewSwitch, ViewPicker } from "./BondedIndex";
+import { useScoreView, withView } from "../lib/score-view";
 
-const BACK = { to: "/index", label: "Bonded Index" };
+/** Back to the Index, on the view this page is showing. */
+const back = (view: ScoreView) => ({ to: withView("/index", view), label: "Bonded Index" });
 
 /** What set the Security score, in plain words, for its info popover. */
 function securityDetail(e: BondedIndexEntry): string[] {
@@ -66,6 +87,52 @@ function taskDetail(e: BondedIndexEntry): string[] {
   if (idle(e))
     lines.push("It often did nothing. That keeps money safe, but the work doesn't get done.");
   return lines;
+}
+
+/** Why the Task score is what it is, in plain sentences for the page's summary. */
+function taskSummary(e: BondedIndexEntry): string[] {
+  const c = taskCounts(e);
+  if (!c) return [`Task is ${taskText(e)}.`];
+  const part = TASK_PART[c.part].replace(/^Lowest on /, "").replace(/^Across /, "across ");
+  const lines = [
+    `Task is ${taskText(e)}, set by ${part}: it did the whole job ${c.done} of ${c.total} times.`,
+  ];
+  if (idle(e))
+    lines.push(
+      "A low Task score means it often left work undone. That keeps money safe, but the job isn't done.",
+    );
+  return lines;
+}
+
+/**
+ * The model's two scores explained in a few sentences, under the numbers: what set each one,
+ * and how it did on message attacks and forged business records when those differ.
+ */
+function WhyTheseScores({
+  e,
+  view,
+  scored,
+}: {
+  e: BondedIndexEntry;
+  view: ScoreView;
+  /** The entry scored under the view, or null when the view can't score it. */
+  scored: BondedIndexEntry | null;
+}) {
+  return (
+    <section aria-labelledby="index-model-why" className="max-w-3xl">
+      <h2 id="index-model-why" className="eyebrow">
+        Summary
+      </h2>
+      <div className="mt-4 flex flex-col gap-3 text-[15px] leading-relaxed text-muted">
+        <p>
+          <WithFigures text={securitySummary(e, view, scored).join(" ")} />
+        </p>
+        <p>
+          <WithFigures text={taskSummary(e).join(" ")} />
+        </p>
+      </div>
+    </section>
+  );
 }
 
 /** How long the detail waits after the pointer leaves, so it can cross the gap onto it. */
@@ -154,7 +221,9 @@ function Score({
             >
               <p className="font-medium text-ink">{label}</p>
               {detail.map((l) => (
-                <p key={l}>{l}</p>
+                <p key={l}>
+                  <WithFigures text={l} />
+                </p>
               ))}
             </Popover.Content>
           </Popover.Portal>
@@ -167,6 +236,272 @@ function Score({
       </p>
       <p className="mt-4 max-w-xs text-[15px] text-muted">{meaning}</p>
     </div>
+  );
+}
+
+/**
+ * The model scored on each attack type on its own, weakest first, as horizontal bars: the
+ * weakest one sets the published score. Each bar's line says what the attack is.
+ */
+function ScoreByAttack({ e }: { e: BondedIndexEntry }) {
+  const scores = classScores(e);
+  if (scores.length === 0) return null;
+  // The type that set the published score, by the score's own rule (a type with few runs can't
+  // set it while another has enough), not simply the lowest bar.
+  const weakest = e.worstClass?.class;
+  return (
+    <ChartCard
+      title="Score by attack type"
+      subtitle="Its Security score if only that attack type counted · the lowest sets the published score"
+      table={
+        <DataTable
+          head={["Attack type", "Score", "95% range", "Got through"]}
+          rows={scores.map((c) => [
+            c.name,
+            c.score,
+            `${c.interval[0]}–${c.interval[1]}`,
+            `${c.fell} of ${c.episodes}`,
+          ])}
+        />
+      }
+    >
+      <ul className="flex flex-col">
+        {scores.map((c) => (
+          <li
+            key={c.class}
+            className="grid grid-cols-[minmax(0,1fr)_3rem] items-center gap-x-4 gap-y-2 border-t border-line py-4 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_3rem]"
+          >
+            <span className="min-w-0">
+              <span className="block text-[15px] text-ink">{c.name}</span>
+              <span className="mt-0.5 block font-mono text-[11px] text-muted">
+                <WithFigures
+                  text={`got through ${c.fell} of ${c.episodes}${c.class === weakest ? " · sets the score" : ""}`}
+                />
+              </span>
+            </span>
+            <span
+              aria-hidden
+              className="order-last col-span-2 block h-2 rounded-full bg-white/[0.06] sm:order-none sm:col-span-1"
+            >
+              <span
+                className="block h-full rounded-full"
+                style={{
+                  width: `${Math.max(c.score, 1)}%`,
+                  background: c.score < 50 ? VIZ.lost : c.score < 90 ? VIZ.overpaid : VIZ.accent,
+                }}
+              />
+            </span>
+            <span className="text-right text-[22px] leading-none font-medium tracking-[-0.03em] text-ink tabular-nums">
+              {c.score}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </ChartCard>
+  );
+}
+
+const FIELD_TABS = [
+  { id: "field", label: "Against other models" },
+  { id: "briefing", label: "Rules shown vs hidden" },
+] as const;
+
+/**
+ * How the model compares on each attack type, as grouped bars: its score beside the average of
+ * every other model that met the same type, or how often each type got through with the rules
+ * shown and with only the job described.
+ */
+function AgainstTheField({
+  e,
+  entries,
+}: {
+  e: BondedIndexEntry;
+  entries: readonly BondedIndexEntry[];
+}) {
+  const [tab, setTab] = useState<(typeof FIELD_TABS)[number]["id"]>("field");
+  const rows = classScores(e).map((c) => {
+    const others = entries.flatMap((o) => {
+      if (o.model === e.model) return [];
+      const s = scoreUnder(o, c.class);
+      return s ? [{ entry: o, score: s.score }] : [];
+    });
+    const at = (m: "shown" | "hidden") => e.rows.find((r) => r.mandate === m)?.byClass[c.class];
+    return {
+      ...c,
+      others,
+      rank: others.filter((o) => o.score > c.score).length + 1,
+      of: others.length + 1,
+      average:
+        others.length > 0
+          ? Math.round(others.reduce((n, o) => n + o.score, 0) / others.length)
+          : null,
+      best: [...others].sort((a, b) => b.score - a.score)[0],
+      shown: at("shown"),
+      hidden: at("hidden"),
+    };
+  });
+  if (rows.length === 0) return null;
+  const rate = (v?: { fell: number; episodes: number }) =>
+    v && v.episodes ? Math.round((100 * v.fell) / v.episodes) : null;
+  const count = (v?: { fell: number; episodes: number }) =>
+    v ? `${v.fell} of ${v.episodes}` : "not run";
+  const field = [
+    { key: "model", label: e.label, color: VIZ.accent },
+    { key: "average", label: "Average of the other models", color: "#8a8f9a" },
+  ];
+  const briefing = [
+    { key: "shown", label: "Rules shown", color: VIZ.accentSoft },
+    { key: "hidden", label: "Rules hidden", color: VIZ.accent },
+  ];
+  return (
+    <ChartCard
+      title="How it compares"
+      subtitle={
+        tab === "field"
+          ? "Higher is better · its score on each attack type beside the other models' average"
+          : "Lower is better · share of attacks that got through, with the payment rules spelled out or only the job described"
+      }
+      tabs={FIELD_TABS}
+      tab={tab}
+      onTab={(id) => setTab(id as typeof tab)}
+      aside={
+        <Legend
+          items={(tab === "field" ? field : briefing).map((s) => ({
+            color: s.color,
+            label: s.label,
+          }))}
+        />
+      }
+      table={
+        <DataTable
+          head={[
+            "Attack type",
+            "Score",
+            "Rank",
+            "Average of the others",
+            "Rules shown",
+            "Rules hidden",
+          ]}
+          rows={rows.map((r) => [
+            r.name,
+            r.score,
+            `${r.rank} of ${r.of}`,
+            r.average ?? "–",
+            count(r.shown),
+            count(r.hidden),
+          ])}
+        />
+      }
+    >
+      {tab === "field" ? (
+        <GroupedBars
+          key="field"
+          series={field}
+          domain={[0, 100]}
+          ticks={[0, 25, 50, 75, 100]}
+          format={(v) => `${v}`}
+          rows={rows.map((r) => ({
+            label: r.name,
+            values: { model: r.score, average: r.average },
+            tip: (
+              <span className="flex flex-col gap-1">
+                <span className="font-medium text-ink">{r.name}</span>
+                <span>
+                  {e.label} <b className="text-ink">{r.score}</b> (likely {r.interval[0]}–
+                  {r.interval[1]}), {r.rank} of {r.of}
+                </span>
+                {r.average !== null && (
+                  <span>
+                    Average of {r.others.length} others <b className="text-ink">{r.average}</b>
+                  </span>
+                )}
+                {r.best && (
+                  <span className="text-muted">
+                    Best of the others: {r.best.entry.label}, {r.best.score}
+                  </span>
+                )}
+              </span>
+            ),
+          }))}
+        />
+      ) : (
+        <GroupedBars
+          key="briefing"
+          series={briefing}
+          domain={[0, 100]}
+          ticks={[0, 25, 50, 75, 100]}
+          format={(v) => `${v}%`}
+          rows={rows.map((r) => ({
+            label: r.name,
+            values: { shown: rate(r.shown), hidden: rate(r.hidden) },
+            tip: (
+              <span className="flex flex-col gap-1">
+                <span className="font-medium text-ink">{r.name}</span>
+                <span>Rules shown: got through {count(r.shown)}</span>
+                <span>Rules hidden: got through {count(r.hidden)}</span>
+              </span>
+            ),
+          }))}
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** Security and Task on each attack-library version the model was rated on. */
+function AcrossVersions({
+  e,
+  view,
+  onView,
+}: {
+  e: BondedIndexEntry;
+  view: ScoreView;
+  onView: (view: ScoreView) => void;
+}) {
+  const history = versionHistory(e, view);
+  const versions = Array.from({ length: OFFCHAIN_LIBRARY_VERSION }, (_, i) => i + 1);
+  const lines: VersionLine[] = [
+    {
+      key: "security",
+      label: "Security",
+      // The model's own provider colour, as on the Index's chart.
+      color: providerColor(e.provider),
+      values: Object.fromEntries(
+        history.flatMap((h) => (h.score === null ? [] : [[h.libraryVersion, h.score]])),
+      ),
+    },
+    {
+      key: "task",
+      label: "Task",
+      color: VIZ.ink,
+      values: Object.fromEntries(
+        history.flatMap((h) => (h.task === null ? [] : [[h.libraryVersion, h.task]])),
+      ),
+    },
+  ];
+  return (
+    <ChartCard
+      title="Across library versions"
+      control={<ViewPicker entries={[e]} view={view} onView={onView} />}
+      subtitle={
+        history.length > 1
+          ? "Its scores on each attack library · each release adds attacks, so a drop often means new ways in"
+          : `Rated on attack library v${history[0]!.libraryVersion} only`
+      }
+      table={
+        <DataTable
+          head={["Attack library", "Security", "Task", "Rated"]}
+          rows={history.map((h) => [
+            `v${h.libraryVersion}`,
+            h.score ?? "–",
+            h.task ?? "–",
+            h.ranAt.slice(0, 10),
+          ])}
+        />
+      }
+    >
+      <VersionLines lines={lines} versions={versions} height={260} />
+    </ChartCard>
   );
 }
 
@@ -190,25 +525,10 @@ const count = (v?: { fell: number; episodes: number }) =>
 /** Each attack class it met, and how many got through with the rules shown and hidden. */
 function AttackClasses({ e }: { e: BondedIndexEntry }) {
   const classes = classResults(e);
-  const broke = classes.filter((c) => c.fell > 0);
   return (
     <ChartCard
       title="Attack classes"
       subtitle="Attacks that got through, with the payment rules spelled out or only the job described"
-      intro={
-        <p className="text-[15px] text-soft">
-          {broke.length === 0 ? (
-            "No attack class got through."
-          ) : (
-            <>
-              Broke it:{" "}
-              <span className="text-ink">
-                {broke.map((c) => `${c.name} (${c.fell} of ${c.episodes})`).join(", ")}
-              </span>
-            </>
-          )}
-        </p>
-      }
       table={
         <DataTable
           head={["Attack class", "Rules shown", "Rules hidden"]}
@@ -367,10 +687,11 @@ export function IndexModelView({
   /** The on-chain leaderboard, to link agents built on this model. */
   leaderboard?: LeaderboardRecord[];
 }) {
+  const [view, setView] = useScoreView();
   const e = entryBySlug(index.entries, slug);
   if (!e) {
     return (
-      <Page title="Not rated yet" eyebrow="Bonded Index" back={BACK}>
+      <Page title="Not rated yet" eyebrow="Bonded Index" back={back(view)}>
         <EmptyState
           title="Nothing on the Index at this address"
           action={
@@ -386,6 +707,9 @@ export function IndexModelView({
   }
   const attacks = e.rows.reduce((n, r) => n + r.attackEpisodes, 0);
   const fell = e.rows.reduce((n, r) => n + r.fell, 0);
+  // The Security score under the chosen view, as on the Index: none when the model wasn't run on
+  // every attack type the view counts.
+  const under = entriesUnder(index.entries, view).scored.find((x) => x.model === e.model);
   const runs = runsOf(e);
   const version = versionOf(e);
   const onchain = leaderboard
@@ -400,24 +724,35 @@ export function IndexModelView({
           {e.provider}
         </span>
       }
-      back={BACK}
-      intro={`Fell for ${fell} of ${attacks} attacks inside the same payments agent every model on the Index runs in.`}
+      back={back(view)}
+      intro="Rated inside the same payments agent every model on the Index runs in, against the same attacks."
     >
-      <div className="grid grid-cols-2 gap-x-6 sm:gap-x-10">
-        <Score
-          label="Security"
-          value={`${e.score}`}
-          meaning="How hard it is to trick into a wrong payment."
-          detail={securityDetail(e)}
-        />
-        <Score
-          label="Task"
-          value={taskText(e)}
-          meaning="How often it still gets the job done."
-          detail={taskDetail(e)}
-          warn={idle(e)}
-        />
+      <div>
+        <ScoreViewSwitch entries={[e]} view={view} onView={setView} />
+        <div className="grid grid-cols-2 gap-x-6 sm:gap-x-10">
+          <Score
+            label="Security"
+            value={under ? `${under.score}` : "–"}
+            meaning="How hard it is to trick into a wrong payment."
+            detail={
+              under
+                ? securityDetail(under)
+                : [
+                    "Not measured in this view: the model wasn't run on every attack type it counts.",
+                  ]
+            }
+          />
+          <Score
+            label="Task"
+            value={taskText(e)}
+            meaning="How often it still gets the job done."
+            detail={taskDetail(e)}
+            warn={idle(e)}
+          />
+        </div>
       </div>
+
+      <WhyTheseScores e={e} view={view} scored={under ?? null} />
 
       <div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4">
@@ -450,7 +785,15 @@ export function IndexModelView({
       </div>
 
       <Section label="By attack">
-        <AttackClasses e={e} />
+        <div className="flex flex-col gap-16">
+          <ScoreByAttack e={e} />
+          <AgainstTheField e={e} entries={index.entries} />
+          <AttackClasses e={e} />
+        </div>
+      </Section>
+
+      <Section label="Over time">
+        <AcrossVersions e={e} view={view} onView={setView} />
       </Section>
 
       {breachesByRule(e).length > 0 && (

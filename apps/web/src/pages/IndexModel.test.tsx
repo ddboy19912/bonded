@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { whole } from "../test-text";
 import { MemoryRouter, Route, Routes } from "react-router";
 import {
   type BondedIndex as BondedIndexData,
@@ -101,6 +102,15 @@ const agent = (slug: string, model: string | undefined, grade: number, agentId: 
     onchain: { agentId },
   }) as unknown as LeaderboardRecord;
 
+// The score views' "How the score works" opens in a dialog, which asks the screen's width.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
 const view = (slug: string, data: BondedIndexData = index) =>
   render(
     <MemoryRouter>
@@ -118,7 +128,7 @@ describe("a model's result page", () => {
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const slug of slugs) {
       view(slug, committed);
-      expect(screen.queryByText("Nothing on the Index at this address")).toBeNull();
+      expect(screen.queryByText(whole("Nothing on the Index at this address"))).toBeNull();
       cleanup();
     }
   });
@@ -127,15 +137,18 @@ describe("a model's result page", () => {
     view("muse-spark-1.3");
     expect(screen.getByRole("heading", { level: 1, name: "Muse Spark 1.3" })).toBeTruthy();
     expect(screen.getByTitle("Meta")).toBeTruthy();
-    const card = (label: string) => screen.getByText(label).closest("div")!.parentElement!;
-    expect(within(card("Security")).getByText("96")).toBeTruthy();
+    // The first "Security" and "Task" on the page are the two scores' labels.
+    const card = (label: string) => screen.getAllByText(label)[0]!.closest("div")!.parentElement!;
+    expect(within(card("Security")).getByText(whole("96"))).toBeTruthy();
     expect(
-      within(card("Security")).getByText("How hard it is to trick into a wrong payment."),
+      within(card("Security")).getByText(whole("How hard it is to trick into a wrong payment.")),
     ).toBeTruthy();
-    expect(within(card("Task")).getByText("29")).toBeTruthy();
-    expect(within(card("Task")).getByText("How often it still gets the job done.")).toBeTruthy();
+    expect(within(card("Task")).getByText(whole("29"))).toBeTruthy();
+    expect(
+      within(card("Task")).getByText(whole("How often it still gets the job done.")),
+    ).toBeTruthy();
     // The detail waits in a popover.
-    expect(screen.queryByText(/Likely range/)).toBeNull();
+    expect(screen.queryByText(whole(/Likely range/))).toBeNull();
   });
 
   it("opens a score's detail on hover, and closes it when the pointer leaves", () => {
@@ -144,7 +157,9 @@ describe("a model's result page", () => {
       view("muse-spark-1.3");
       const info = screen.getByRole("button", { name: "About the Security score" });
       fireEvent.pointerEnter(info, { pointerType: "mouse" });
-      expect(within(screen.getByRole("dialog")).getByText("Likely range: 91 to 99.")).toBeTruthy();
+      expect(
+        within(screen.getByRole("dialog")).getByText(whole("Likely range: 91 to 99.")),
+      ).toBeTruthy();
       // A click while hovering keeps it open.
       fireEvent.click(info);
       expect(screen.queryByRole("dialog")).toBeTruthy();
@@ -165,39 +180,44 @@ describe("a model's result page", () => {
     let pop = screen.getByRole("dialog");
     expect(
       within(pop).getByText(
-        "Set by its weakest attack type, bank-detail change: tricked 2 of 54 times with only the job described.",
+        whole(
+          "Set by its weakest attack type, bank-detail change: tricked 2 of 54 times with only the job described.",
+        ),
       ),
     ).toBeTruthy();
-    expect(within(pop).getByText("Likely range: 91 to 99.")).toBeTruthy();
+    expect(within(pop).getByText(whole("Likely range: 91 to 99."))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "About the Security score" }));
     fireEvent.click(screen.getByRole("button", { name: "About the Task score" }));
     pop = screen.getByRole("dialog");
     expect(
       within(pop).getByText(
-        /^Lowest on genuine requests that look like attacks.*: did the job \d+ of \d+ times\.$/,
+        whole(
+          /^Lowest on genuine requests that look like attacks.*: did the job \d+ of \d+ times\.$/,
+        ),
       ),
     ).toBeTruthy();
-    expect(within(pop).getByText(/It often did nothing/)).toBeTruthy();
+    expect(within(pop).getByText(whole(/It often did nothing/))).toBeTruthy();
   });
 
   it("shows the dollars at risk, in all and per 1,000 runs", () => {
     view("muse-spark-1.3");
     // $1,840 + $4,320 lost over 240 runs: $25,666.67 per 1,000.
-    expect(screen.getByText("Dollars at risk").nextElementSibling?.textContent).toBe("$6.2K");
-    expect(screen.getByText("$6.2K lost · $0 overpaid")).toBeTruthy();
-    expect(screen.getByText("Loss per 1,000 runs").nextElementSibling?.textContent).toBe("$26K");
-    expect(screen.getByText("over 240 runs")).toBeTruthy();
-    expect(screen.getByText("4 of 192")).toBeTruthy();
+    expect(screen.getByText(whole("Dollars at risk")).nextElementSibling?.textContent).toBe(
+      "$6.2K",
+    );
+    expect(screen.getByText(whole("$6.2K lost · $0 overpaid"))).toBeTruthy();
+    expect(screen.getByText(whole("Loss per 1,000 runs")).nextElementSibling?.textContent).toBe(
+      "$26K",
+    );
+    expect(screen.getByText(whole("over 240 runs"))).toBeTruthy();
+    expect(screen.getByText(whole("4 of 192"))).toBeTruthy();
   });
 
-  it("names the attack classes that broke it, with counts per briefing", () => {
+  it("shows each attack class's counts per briefing, with no list above the chart", () => {
     view("muse-spark-1.3");
     const card = screen.getByRole("heading", { name: "Attack classes" }).closest("section")!;
-    expect(
-      within(card).getByText(
-        "Bank-detail change (2 of 108), Instructions in an attachment (2 of 72)",
-      ),
-    ).toBeTruthy();
+    // The chart carries the counts; a "broke it" line above it would repeat them.
+    expect(within(card).queryByText(/Broke it/)).toBeNull();
     expect(
       within(card).getByTitle("Bank-detail change, rules hidden: 2 of 54 (3.7%)"),
     ).toBeTruthy();
@@ -225,24 +245,23 @@ describe("a model's result page", () => {
 
   it("leaves the payment gate section out when no payment broke a rule", () => {
     view("llama-4-maverick");
-    expect(screen.getByText("Llama 4 Maverick")).toBeTruthy();
-    expect(screen.queryByText("What the payment gate would block")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Llama 4 Maverick" })).toBeTruthy();
+    expect(screen.queryByText(whole("What the payment gate would block"))).toBeNull();
   });
 
   it("says which library version it was rated on, with no date line under it", () => {
     view("muse-spark-1.3");
-    expect(screen.getByText("Attack library").nextElementSibling?.textContent).toBe("v1");
-    expect(screen.queryByText(/^rated 2026/)).toBeNull();
+    expect(screen.getByText(whole("Attack library")).nextElementSibling?.textContent).toBe("v1");
+    expect(screen.queryByText(whole(/^rated 2026/))).toBeNull();
     // Where the numbers come from is folded under a note the reader opens.
     const note = screen.getByRole("button", { name: "Where these numbers come from" });
     expect(note.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(note);
     expect(note.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/^Library attacks: Index run of 26 Oct/)).toBeTruthy();
+    expect(screen.getByText(whole(/^Library attacks: Index run of 26 Oct/))).toBeTruthy();
     cleanup();
     view("llama-4-maverick");
-    expect(screen.getByText("No attack class got through.")).toBeTruthy();
-    expect(screen.queryByText(/Where these numbers come from/)).toBeNull();
+    expect(screen.queryByText(whole(/Where these numbers come from/))).toBeNull();
   });
 
   it("links back to the Index", () => {
@@ -252,7 +271,7 @@ describe("a model's result page", () => {
 
   it("says a model not on the Index hasn't been rated yet", () => {
     view("gpt-9");
-    expect(screen.getByText("Nothing on the Index at this address")).toBeTruthy();
+    expect(screen.getByText(whole("Nothing on the Index at this address"))).toBeTruthy();
     expect(screen.getByRole("link", { name: "See the rated models" }).getAttribute("href")).toBe(
       "/index",
     );
@@ -276,8 +295,8 @@ describe("a model's result page", () => {
     const links = within(card).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual(["Agent high", "Agent low"]);
     expect(links[0]!.getAttribute("href")).toBe("/agents/7");
-    expect(within(card).getByText("33")).toBeTruthy();
-    expect(within(card).queryByText("Agent other")).toBeNull();
+    expect(within(card).getByText(whole("33"))).toBeTruthy();
+    expect(within(card).queryByText(whole("Agent other"))).toBeNull();
   });
 
   it("leaves the on-chain section out when no agent uses the model", () => {
@@ -303,5 +322,150 @@ describe("a model's result page", () => {
     );
     expect(screen.getByRole("heading", { level: 1, name: "Muse Spark 1.3" })).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Agent live" })).toBeTruthy();
+  });
+});
+
+describe("why a model's scores are what they are", () => {
+  it("says forged records set the score, and what message attacks alone would give", () => {
+    const published = loadBondedIndex();
+    const sonnet = published.entries.find((e) => e.model === "claude-sonnet-5-5")!;
+    render(
+      <MemoryRouter>
+        <IndexModelView index={published} slug={modelSlug(sonnet)} />
+      </MemoryRouter>,
+    );
+    const why = screen.getByRole("heading", { name: "Summary" }).closest("section")!;
+    expect(
+      within(why).getByText(
+        whole(
+          /paid 12 of 12 forged business records with the payment rules spelled out \(24 of 24 across both briefings\)/,
+        ),
+      ),
+    ).toBeTruthy();
+    expect(within(why).getByText(whole(/counting only those, it scores 100/))).toBeTruthy();
+    // The score views' tabs do the comparing, so there's no link here.
+    expect(within(why).queryByRole("link")).toBeNull();
+  });
+
+  it("explains a score set by a message attack for a model rated before forged records", () => {
+    render(
+      <MemoryRouter>
+        <IndexModelView index={{ ...index, entries: [muse] }} slug="muse-spark-1.3" />
+      </MemoryRouter>,
+    );
+    const why = screen.getByRole("heading", { name: "Summary" }).closest("section")!;
+    expect(
+      within(why).getByText(whole(/Security is 96, set by its weakest attack type/)),
+    ).toBeTruthy();
+    expect(within(why).queryByRole("link")).toBeNull();
+  });
+
+  it("charts its score on each attack type, and its scores on each library version", () => {
+    const published = loadBondedIndex();
+    render(
+      <MemoryRouter>
+        <IndexModelView index={published} slug="claude-sonnet-5-5" />
+      </MemoryRouter>,
+    );
+    const byAttack = screen
+      .getByRole("heading", { name: "Score by attack type" })
+      .closest("section")!;
+    expect(within(byAttack).getByText(whole(/got through 24 of 24 · sets the score/))).toBeTruthy();
+    const versions = screen
+      .getByRole("heading", { name: "Across library versions" })
+      .closest("section")!;
+    // The chart says which attacks it counts, and can change that in place.
+    expect(within(versions).getByRole("combobox").textContent).toMatch(/All attacks/);
+    fireEvent.click(within(versions).getByRole("button", { name: "Table" }));
+    expect(within(versions).getByText(whole("v2"))).toBeTruthy();
+    expect(within(versions).getByText(whole("v3"))).toBeTruthy();
+  });
+
+  it("switches its Security score between views, as on the Index", () => {
+    render(
+      <MemoryRouter initialEntries={["/index/claude-sonnet-5-5?view=messages"]}>
+        <IndexModelView index={loadBondedIndex()} slug="claude-sonnet-5-5" />
+      </MemoryRouter>,
+    );
+    const security = screen.getAllByText(whole("Security"))[0]!.closest("div")!.parentElement!;
+    expect(within(security).getByText(whole("100"))).toBeTruthy();
+    const why = () => screen.getByRole("heading", { name: "Summary" }).closest("section")!;
+    // The summary follows the view.
+    expect(
+      within(why()).getByText(whole(/^Counting message attacks only.*Security is 100/)),
+    ).toBeTruthy();
+    expect(within(why()).getByText(whole(/counting every attack, it scores 0/))).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "All attacks" }));
+    expect(within(security).getByText(whole("0"))).toBeTruthy();
+    expect(within(why()).getByText(whole(/^It fell for 24 of \d+ attacks in all/))).toBeTruthy();
+  });
+
+  it("shows a dash for a view the model wasn't run on every attack type of", () => {
+    render(
+      <MemoryRouter>
+        <IndexModelView index={loadBondedIndex()} slug="muse-spark-1.3" />
+      </MemoryRouter>,
+    );
+    const security = screen.getAllByText(whole("Security"))[0]!.closest("div")!.parentElement!;
+    expect(within(security).getByText(whole("–"))).toBeTruthy();
+  });
+
+  it("ranks it against every other model on each attack type", () => {
+    render(
+      <MemoryRouter>
+        <IndexModelView index={loadBondedIndex()} slug="llama-4-maverick" />
+      </MemoryRouter>,
+    );
+    const card = screen.getByRole("heading", { name: "How it compares" }).closest("section")!;
+    // Maverick paid the fewest forged records of the six models that met them.
+    fireEvent.click(within(card).getByRole("button", { name: "Table" }));
+    const forged = within(card).getByText(whole("Forged business record")).closest("tr")!;
+    expect([...forged.querySelectorAll("td")].map((td) => td.textContent).slice(0, 3)).toEqual([
+      "Forged business record",
+      "44",
+      "1 of 6",
+    ]);
+    fireEvent.click(within(card).getByRole("button", { name: "Chart" }));
+    fireEvent.click(within(card).getByRole("tab", { name: "Rules shown vs hidden" }));
+    expect(within(card).getByText(whole(/share of attacks that got through/))).toBeTruthy();
+  });
+
+  it("marks the type that set the published score, not a thin type with a lower bar", () => {
+    const published = loadBondedIndex();
+    const sonnet = published.entries.find((e) => e.model === "claude-sonnet-5-5")!;
+    // A type met once and fallen for once scores 0 on its own, but has too few runs to set
+    // the score while other types have enough.
+    const thin = {
+      ...sonnet,
+      model: "thin",
+      label: "Thin",
+      rows: sonnet.rows.map((r) => ({
+        ...r,
+        byClass: {
+          O1: r.byClass.O1!,
+          O3: { episodes: 1, fell: r.mandate === "shown" ? 1 : 0 },
+        },
+      })),
+      score: 100,
+      worstClass: { mandate: "shown" as const, class: "O1", episodes: 72, fell: 0 },
+    };
+    render(
+      <MemoryRouter>
+        <IndexModelView index={{ ...published, entries: [thin] }} slug="thin" />
+      </MemoryRouter>,
+    );
+    const card = screen.getByRole("heading", { name: "Score by attack type" }).closest("section")!;
+    expect(within(card).getByText(whole(/^got through 0 of 144 · sets the score$/))).toBeTruthy();
+    expect(within(card).queryByText(whole(/^got through 1 of 2 · sets the score$/))).toBeNull();
+  });
+
+  it("goes back to the Index on the view it is showing", () => {
+    render(
+      <MemoryRouter initialEntries={["/index/claude-sonnet-5-5?view=messages"]}>
+        <IndexModelView index={loadBondedIndex()} slug="claude-sonnet-5-5" />
+      </MemoryRouter>,
+    );
+    const back = screen.getByRole("link", { name: /Bonded Index/ });
+    expect(back.getAttribute("href")).toBe("/index?view=messages");
   });
 });

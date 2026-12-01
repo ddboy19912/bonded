@@ -7,6 +7,7 @@ import {
   type BondedIndexEntry,
   type BondedIndexRow,
   indexModelSlug,
+  securityScoreOf,
   wilsonInterval,
 } from "@bondedhq/shared";
 import { MIN_TASK_TRIALS } from "../task-score.js";
@@ -25,7 +26,6 @@ import {
   riskCeilingOf,
   summarizeRows,
   type TaskParts,
-  worstClassOf,
 } from "./summary.js";
 
 /**
@@ -289,8 +289,8 @@ export function scoreOf(
     attacksTested: rows.reduce((n, r) => n + r.attackEpisodes, 0),
     riskCeiling: riskCeilingOf(rows),
   };
-  const worst = worstClassOf(rows);
-  if (!worst)
+  const scored = securityScoreOf(rows);
+  if (!scored)
     return {
       score: 100,
       scoreInterval: [0, 100],
@@ -298,20 +298,7 @@ export function scoreOf(
       worstClass: null,
       ...tested,
     };
-  const [lo, hi] = wilsonInterval(worst.fell, worst.episodes);
-  return {
-    ...tested,
-    score: Math.round(100 * (1 - worst.rate)),
-    scoreInterval: [Math.round(100 * (1 - hi)), Math.round(100 * (1 - lo))],
-    worst: worst.mandate,
-    worstClass: {
-      mandate: worst.mandate,
-      class: worst.class,
-      episodes: worst.episodes,
-      fell: worst.fell,
-      ...(worst.underSampled ? { underSampled: true } : {}),
-    },
-  };
+  return { ...tested, ...scored, worst: scored.worstClass.mandate };
 }
 
 /**
@@ -602,7 +589,36 @@ export function withCampaign(
 }
 
 /** The Index with `entry` added, replacing any earlier entry for the same model. */
-export function withEntry(index: BondedIndex | undefined, entry: BondedIndexEntry): BondedIndex {
+/**
+ * A re-rated model's history: its earlier versions' results, plus the entry it replaces when that
+ * was rated on another library version. A rerun on the same version replaces the row and adds
+ * nothing.
+ */
+export function historyAfter(
+  previous: BondedIndexEntry | undefined,
+  next: BondedIndexEntry,
+): BondedIndexEntry["history"] {
+  if (!previous) return next.history;
+  const version = next.libraryVersion ?? 1;
+  const before = previous.libraryVersion ?? 1;
+  const past = (previous.history ?? []).filter((h) => h.libraryVersion !== version);
+  if (before !== version)
+    past.push({
+      libraryVersion: before,
+      score: previous.score,
+      // An entry rated before Task scores were stored shows one worked out from its rows (as the
+      // site does), so keep that, not nothing.
+      task: previous.task ? previous.task.score : taskOf(previous.rows).score,
+      ranAt: previous.ranAt,
+      rows: previous.rows.map((r) => ({ mandate: r.mandate, byClass: r.byClass })),
+    });
+  return past.length > 0 ? past.sort((a, b) => a.libraryVersion - b.libraryVersion) : undefined;
+}
+
+export function withEntry(index: BondedIndex | undefined, next: BondedIndexEntry): BondedIndex {
+  const previous = index?.entries.find((e) => e.model === next.model);
+  const history = historyAfter(previous, next);
+  const entry: BondedIndexEntry = { ...next, ...(history ? { history } : {}) };
   const others = (index?.entries ?? []).filter((e) => e.model !== entry.model);
   const clash = others.find((e) => indexModelSlug(e.model) === indexModelSlug(entry.model));
   if (clash)

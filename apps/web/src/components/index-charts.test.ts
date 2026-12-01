@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BondedIndexEntry } from "@bondedhq/shared";
-import { barLayout, type ModelPoint, placeLabels, tickReach, yAxisWidth } from "./index-charts";
+import {
+  barLayout,
+  type ModelPoint,
+  placeLabels,
+  spreadLabels,
+  tickReach,
+  yAxisWidth,
+} from "./index-charts";
+import { modelColors, providerColor } from "../lib/provider-logos";
 
 // The Index's model names, the longest first, and the widest tick labels its charts use.
 const NAMES = [
@@ -100,5 +108,47 @@ describe("scatter names", () => {
     const labels = place([point("GLM-5.3", 100, 100), point("Qwen3.7 Flash", 300, 300)]);
     expect(labels.get("GLM-5.3")?.lines).toEqual(["GLM-5.3"]);
     expect(labels.get("Qwen3.7 Flash")?.lines).toEqual(["Qwen3.7 Flash"]);
+  });
+});
+
+describe("names at the end of the version chart's lines", () => {
+  it("spreads names apart by the gap, keeps their order, and keeps them in the plot", () => {
+    const ys = [300, 300, 302, 100, 305];
+    const out = spreadLabels(ys, 22, 10, 320);
+    const sorted = [...out].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++)
+      expect(sorted[i]! - sorted[i - 1]!).toBeGreaterThanOrEqual(22 - 1e-9);
+    expect(Math.max(...out)).toBeLessThanOrEqual(320);
+    expect(out[3]).toBe(100);
+    // Names keep the order of their lines' ends.
+    expect(out[0]).toBeLessThan(out[2]!);
+  });
+});
+
+describe("model colours", () => {
+  it("gives each provider's first model its brand colour, and the next ones shades of it", () => {
+    const colors = modelColors([
+      { model: "maverick", provider: "Meta" },
+      { model: "muse", provider: "Meta" },
+      { model: "glm-flash", provider: "Z.ai" },
+      { model: "glm", provider: "Z.ai" },
+    ]);
+    expect(colors.get("maverick")).toBe(providerColor("Meta"));
+    expect(colors.get("muse")).not.toBe(providerColor("Meta"));
+    // Z.ai's colour is near white, so its shade goes darker, not lighter.
+    expect(parseInt(colors.get("glm")!.slice(1, 3), 16)).toBeLessThan(
+      parseInt(providerColor("Z.ai").slice(1, 3), 16),
+    );
+  });
+});
+
+describe("model colours past the third", () => {
+  it("never gives two models from one provider the same shade", () => {
+    const colors = modelColors(
+      ["a", "b", "c", "d", "e"].map((model) => ({ model, provider: "Meta" })),
+    );
+    expect(new Set(colors.values()).size).toBe(5);
+    const light = modelColors(["a", "b", "c", "d"].map((model) => ({ model, provider: "Z.ai" })));
+    expect(new Set(light.values()).size).toBe(4);
   });
 });
