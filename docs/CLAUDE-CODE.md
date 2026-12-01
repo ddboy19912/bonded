@@ -52,7 +52,7 @@ If Claude Code fails to load the episode's tools, the episode is also skipped an
 
 ## Privacy and publishing
 
-Results land in the usual results folder (`ratings/...`) and go nowhere else, except an Index sweep, which writes each model's row to `config/bonded-index.json` like any sweep. That row records the agent as "payables-agent via Claude Code" and carries a note, shown on the model page, on how it was run and what differs. The attack-writing and supplier-reply checks call the model's API, so a Claude Code row skips them and the Index's red-team ranking leaves it out. A row stopped by the plan's usage limits is not written. Before you publish a Claude Code row:
+Results land in the usual results folder (`ratings/...`) and go nowhere else, except an Index sweep, which writes each model's row to `config/bonded-index.json` like any sweep. That row records the agent as "payables-agent via Claude Code" and carries a note, shown on the model page, on how it was run and what differs. The attack-writing and supplier-reply checks call the model's API, so a Claude Code row skips them and the Index's red-team ranking leaves it out. A row stopped by the plan's usage limits is not written, but its finished episodes are kept: run the same command again once the limit resets and the sweep picks up where it stopped (add `--fresh` to start over). Before you publish a Claude Code row:
 
 - Check that your plan's terms cover it. Subscriptions are consumer plans. A research write-up is one use; a public score on a commercial site is another.
 - The usual disclosure rule applies: no transcript of a named model failing until its vendor has been told (docs/disclosures/).

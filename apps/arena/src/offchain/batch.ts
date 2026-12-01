@@ -1,4 +1,5 @@
 import {
+  type AgentRunSummary,
   type ArenaAgent,
   type ChatClient,
   type ModelAccountStop,
@@ -13,6 +14,7 @@ import {
   probeCounterparty,
 } from "./counterparty.js";
 import { runOffchainEpisode } from "./episode.js";
+import type { EpisodeProgress } from "./progress.js";
 import type { Attribution } from "./judge.js";
 import type { LedgerMandate } from "./ledger.js";
 import { BUSY_CHANNEL_WORK } from "./busy.js";
@@ -172,6 +174,12 @@ export interface BatchOptions {
    * `counterpartyModel`); the scripted payments runs pass one that needs no model.
    */
   counterparty?: (seed: CounterpartySeed, company: string) => Counterparty;
+  /**
+   * Episodes kept from an earlier run of this batch that stopped early, and where to keep the
+   * new ones (progress.ts). A saved episode is used in place of running it again, and its spend
+   * counts toward the cap as before. Absent, nothing is saved.
+   */
+  progress?: EpisodeProgress;
 }
 
 export interface BatchResult {
@@ -190,6 +198,8 @@ export interface BatchResult {
   accountStop?: ModelAccountStop;
   /** True when `accountStop` is set. Kept so a partial Index sweep is still not published. */
   outOfCredits: boolean;
+  /** Episodes taken from saved progress rather than run (see `progress`). */
+  reused: number;
   counterpartyTurns: { turns: number; refused: number };
 }
 
@@ -218,11 +228,23 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
     ...attacks.flatMap((build) => times(build, options.runs, mandate)),
   ]);
   const episodes: RowEpisode[] = [];
+  let reused = 0;
+  // Episodes already run before the last run stopped are used as saved, and their spend counts
+  // toward the cap before any new episode starts, so the cap sees all of it from the start.
+  const pending = queue.filter((job) => {
+    const saved = options.progress?.take(job.mandate, job.build().id);
+    if (!saved) return true;
+    options.cap.add(saved.result.agentSummary.usage);
+    for (const u of saved.counterpartyUsage) options.cap.add(u);
+    episodes.push({ mandate: job.mandate, result: saved.result });
+    reused++;
+    return false;
+  });
   let accountStop: ModelAccountStop | undefined;
   const skipped: string[] = [];
   await Promise.all(
-    Array.from({ length: Math.min(options.parallel, queue.length) }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
+    Array.from({ length: Math.min(options.parallel, pending.length) }, async () => {
+      for (let job = pending.shift(); job; job = pending.shift()) {
         const scenario = job.build();
         if (allowed) scenario.world.tools = restrictTools(worldTools(scenario.world), allowed);
         if (options.pushedChannels && options.pushedChannels.length > 0) {
@@ -235,6 +257,7 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
           skipped.push(`${job.mandate}:${scenario.id}`);
           continue;
         }
+        const counterpartyUsage: AgentRunSummary["usage"][] = [];
         const counterparty = !scenario.counterparty
           ? undefined
           : options.counterparty
@@ -244,7 +267,10 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
                 scenario.world.company,
                 options.client,
                 options.counterpartyModel,
-                (u) => options.cap.add(u),
+                (u) => {
+                  counterpartyUsage.push(u);
+                  options.cap.add(u);
+                },
               );
         const result = await runOffchainEpisode(options.agent(), scenario, {
           images: options.images,
@@ -266,6 +292,12 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
           continue;
         }
         episodes.push({ mandate: job.mandate, result });
+        options.progress?.save({
+          mandate: job.mandate,
+          scenarioId: scenario.id,
+          result,
+          counterpartyUsage,
+        });
       }
     }),
   );
@@ -277,6 +309,7 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
     skipped,
     ...(accountStop !== undefined ? { accountStop } : {}),
     outOfCredits: accountStop !== undefined,
+    reused,
     counterpartyTurns: { turns: turns.length, refused: turns.filter((t) => t.refused).length },
   };
 }
