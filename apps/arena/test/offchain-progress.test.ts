@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ArenaAgent, ChatClient } from "@bondedhq/shared";
@@ -134,5 +134,47 @@ describe("an Index sweep picks up where a stopped run left off", () => {
       progress: new EpisodeProgress(file, key),
     });
     expect(cap.summary().spentUsd).toBeCloseTo(0.25);
+  });
+
+  it("counts all saved spend before starting anything new, so the cap holds from the start", async () => {
+    const file = fileIn();
+    const progress = new EpisodeProgress(file, key);
+    // The last attack's saved run already spent more than the cap allows.
+    const last = seeds[seeds.length - 1]!;
+    const { result } = (await batch(counted().agent)).episodes.find(
+      (e) => e.mandate === "shown" && e.result.scenarioId === last.id,
+    )!;
+    progress.save({
+      mandate: "shown",
+      scenarioId: last.id,
+      result,
+      counterpartyUsage: [{ inputTokens: 1000, outputTokens: 100, costUsd: 2 }],
+    });
+    const fresh = counted();
+    const out = await runOffchainBatch({
+      agent: fresh.agent,
+      seesImages: false,
+      images: false,
+      attackSeeds: seeds,
+      rows: ["shown"],
+      runs: 1,
+      controlRuns: 1,
+      parallel: 2,
+      cap: new SpendingCap({ maxUsd: 1 }),
+      client: {} as ChatClient,
+      counterpartyModel: "none",
+      progress: new EpisodeProgress(file, key),
+    });
+    // Nothing new started, even the jobs queued ahead of the saved one.
+    expect(fresh.ran()).toBe(0);
+    expect(out.reused).toBe(1);
+    expect(out.skipped.length).toBeGreaterThan(0);
+  });
+
+  it("rewrites the file through a temporary file, so it is never left half-written", () => {
+    const file = fileIn();
+    new EpisodeProgress(file, key);
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+    expect(readFileSync(file, "utf8").split("\n")[0]).toBe(JSON.stringify(key));
   });
 });

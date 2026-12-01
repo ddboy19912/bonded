@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -59,12 +60,15 @@ export class EpisodeProgress {
       this.saved.set(k, [...(this.saved.get(k) ?? []), e]);
     }
     this.found = kept.length;
-    // Start the file again with what is kept, so it holds exactly this batch's episodes.
+    // Start the file again with what is kept, so it holds exactly this batch's episodes. Written
+    // beside it and renamed over it, so a stop mid-write never leaves the saved episodes cut.
     mkdirSync(dirname(file), { recursive: true });
+    const temp = `${file}.tmp`;
     writeFileSync(
-      file,
+      temp,
       [JSON.stringify(key), ...kept.map((e) => JSON.stringify(e))].join("\n") + "\n",
     );
+    renameSync(temp, file);
   }
 
   private static read(file: string, key: ProgressKey): SavedEpisode[] {

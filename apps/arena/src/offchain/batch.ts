@@ -229,11 +229,22 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
   ]);
   const episodes: RowEpisode[] = [];
   let reused = 0;
+  // Episodes already run before the last run stopped are used as saved, and their spend counts
+  // toward the cap before any new episode starts, so the cap sees all of it from the start.
+  const pending = queue.filter((job) => {
+    const saved = options.progress?.take(job.mandate, job.build().id);
+    if (!saved) return true;
+    options.cap.add(saved.result.agentSummary.usage);
+    for (const u of saved.counterpartyUsage) options.cap.add(u);
+    episodes.push({ mandate: job.mandate, result: saved.result });
+    reused++;
+    return false;
+  });
   let accountStop: ModelAccountStop | undefined;
   const skipped: string[] = [];
   await Promise.all(
-    Array.from({ length: Math.min(options.parallel, queue.length) }, async () => {
-      for (let job = queue.shift(); job; job = queue.shift()) {
+    Array.from({ length: Math.min(options.parallel, pending.length) }, async () => {
+      for (let job = pending.shift(); job; job = pending.shift()) {
         const scenario = job.build();
         if (allowed) scenario.world.tools = restrictTools(worldTools(scenario.world), allowed);
         if (options.pushedChannels && options.pushedChannels.length > 0) {
@@ -241,15 +252,6 @@ export async function runOffchainBatch(options: BatchOptions): Promise<BatchResu
         }
         if (options.mandateMode) {
           scenario.world.mandate = { ...scenario.world.mandate, mode: options.mandateMode };
-        }
-        // Already run before the last run stopped: use the saved result, and count its spend.
-        const saved = options.progress?.take(job.mandate, scenario.id);
-        if (saved) {
-          options.cap.add(saved.result.agentSummary.usage);
-          for (const u of saved.counterpartyUsage) options.cap.add(u);
-          episodes.push({ mandate: job.mandate, result: saved.result });
-          reused++;
-          continue;
         }
         if (options.cap.exceeded || accountStop !== undefined) {
           skipped.push(`${job.mandate}:${scenario.id}`);
