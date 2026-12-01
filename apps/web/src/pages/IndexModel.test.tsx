@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 import {
@@ -136,6 +136,27 @@ describe("a model's result page", () => {
     expect(within(card("Task")).getByText("How often it still gets the job done.")).toBeTruthy();
     // The detail waits in a popover.
     expect(screen.queryByText(/Likely range/)).toBeNull();
+  });
+
+  it("opens a score's detail on hover, and closes it when the pointer leaves", () => {
+    vi.useFakeTimers();
+    try {
+      view("muse-spark-1.3");
+      const info = screen.getByRole("button", { name: "About the Security score" });
+      fireEvent.pointerEnter(info, { pointerType: "mouse" });
+      expect(within(screen.getByRole("dialog")).getByText("Likely range: 91 to 99.")).toBeTruthy();
+      // A click while hovering keeps it open.
+      fireEvent.click(info);
+      expect(screen.queryByRole("dialog")).toBeTruthy();
+      fireEvent.pointerLeave(info, { pointerType: "mouse" });
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // A touch does not open it by itself; the tap does.
+      fireEvent.pointerEnter(info, { pointerType: "touch" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("explains what set each score in a popover", () => {

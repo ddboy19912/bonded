@@ -4,6 +4,7 @@ import {
   PAYMENT_RULE_WORDS,
 } from "@bondedhq/shared";
 import * as Popover from "@radix-ui/react-popover";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { InfoNote } from "../components/collapsible";
@@ -67,6 +68,48 @@ function taskDetail(e: BondedIndexEntry): string[] {
   return lines;
 }
 
+/** How long the detail waits after the pointer leaves, so it can cross the gap onto it. */
+const HOVER_CLOSE_MS = 150;
+
+/**
+ * Open state for an info popover that a mouse opens by hovering, and touch or the keyboard by
+ * pressing. A click while hovering keeps it open rather than closing it again; Escape and a click
+ * outside still close it.
+ */
+function useHoverPopover() {
+  const [open, setOpen] = useState(false);
+  const hovering = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const enter = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    hovering.current = true;
+    setOpen(true);
+  };
+  const leave = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    hovering.current = false;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_MS);
+  };
+  return {
+    root: {
+      open,
+      onOpenChange: (next: boolean) => {
+        if (!next && hovering.current) return;
+        setOpen(next);
+      },
+    },
+    hover: { onPointerEnter: enter, onPointerLeave: leave },
+    content: {
+      // Nothing in it to focus, and hovering must not pull focus away.
+      onOpenAutoFocus: (e: Event) => e.preventDefault(),
+      onEscapeKeyDown: () => (hovering.current = false),
+    },
+  };
+}
+
 /** One of the two headline scores, with a one-line meaning and the detail in a popover. */
 function Score({
   label,
@@ -81,12 +124,14 @@ function Score({
   detail: string[];
   warn?: boolean;
 }) {
+  const info = useHoverPopover();
   return (
     <div className="min-w-0 border-t border-line pt-4">
       <div className="flex items-center gap-1.5">
         <p className="eyebrow">{label}</p>
-        <Popover.Root>
+        <Popover.Root {...info.root}>
           <Popover.Trigger
+            {...info.hover}
             aria-label={`About the ${label} score`}
             className="flex size-5 items-center justify-center rounded-full text-muted hover:text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none data-[state=open]:text-ink"
           >
@@ -99,6 +144,8 @@ function Score({
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content
+              {...info.hover}
+              {...info.content}
               align="start"
               sideOffset={8}
               collisionPadding={16}
