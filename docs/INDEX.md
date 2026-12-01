@@ -42,6 +42,7 @@ node apps/arena/dist/offchain/index-cli.js --models qwen/qwen3.7-flash --max-usd
 ```
 
 - `--models` takes the row's model id. `--max-usd` caps spend per model; a run that hits the cap isn't a complete row.
+- A run that stops early, on a usage limit or an empty balance, writes no row but keeps the episodes it finished. Run the same command again and it picks up where it stopped. Add `--fresh` to start over.
 - Put the model's provider key and `OPENROUTER_API_KEY` in `.env` at the repository root. The second is always needed, because a model on OpenRouter plays the supplier in the live-counterparty attacks.
 - Models aren't deterministic, so compare a rerun with the published confidence range, not the exact score. A rerun uses the current library, so it won't reproduce a row rated on an earlier version.
 

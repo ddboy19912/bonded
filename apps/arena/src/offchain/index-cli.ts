@@ -3,19 +3,26 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { LlmPayablesAgent } from "@bonded/demo-agents";
-import { BondedIndex, chatClientFromEnv, llmConfigForModel } from "@bondedhq/shared";
+import {
+  BondedIndex,
+  chatClientFromEnv,
+  llmConfigForModel,
+  OFFCHAIN_LIBRARY_VERSION,
+} from "@bondedhq/shared";
 import { metaCapFallback, SpendingCap } from "../budget.js";
 import { ClaudeCodeAgent, ClaudeUsageGate } from "../claude-code/agent.js";
 import { loadDotEnv } from "../env.js";
 import { probeCounterparties, runOffchainBatch } from "./batch.js";
 import { draftVariants, saveVariants } from "./fresh.js";
 import {
+  attackSetHash,
   type CampaignFile,
   CLAUDE_CODE_AGENT,
   CLAUDE_CODE_PROVENANCE,
   INDEX_CONTROL_RUNS,
   INDEX_COUNTERPARTY_MODEL,
   INDEX_FILE,
+  INDEX_PROGRESS_DIR,
   INDEX_PUSHED_CHANNELS,
   INDEX_TRACES_DIR,
   INDEX_VARIANTS_DIR,
@@ -23,12 +30,14 @@ import {
   readIndex,
   scoreOf,
   sweepModels,
+  sweepProgressFile,
   sweepTraces,
   sweepTracesFile,
   taskOf,
   withCampaign,
   withEntry,
 } from "./index-sweep.js";
+import { EpisodeProgress } from "./progress.js";
 import { loadOffchainSeeds } from "./seeds.js";
 
 const USAGE = `Usage: node apps/arena/dist/offchain/index-cli.js --max-usd <n> [options]
@@ -49,6 +58,10 @@ Each model's entry is written to config/bonded-index.json as soon as it finishes
   --runs <n>             runs of every scenario in each row (default: 3)
   --parallel <n>         episodes at once (default: 6; 2 with claude-code)
   --make-variants <id>   first draft the committed variant set with this model, replacing it
+  --fresh                start each model from the beginning. By default a model whose last run
+                         stopped early (a usage limit, an empty balance) picks up where it
+                         stopped: its finished episodes are kept in apps/arena/ratings/
+                         index-progress (gitignored) until its row is written
   --traces <dir>         where to save every episode's trace (default: apps/arena/ratings/
                          index-traces, gitignored), so each fall can be audited later
   --rescore              re-score the entries already in the file from their per-class counts,
@@ -68,6 +81,7 @@ async function main() {
       parallel: { type: "string" },
       "make-variants": { type: "string" },
       rescore: { type: "boolean", default: false },
+      fresh: { type: "boolean", default: false },
       "merge-campaign": { type: "string" },
       provenance: { type: "string" },
       traces: { type: "string", default: INDEX_TRACES_DIR },
@@ -153,7 +167,8 @@ async function main() {
     console.log(
       "claude-code: the models run on your Claude subscription and cost nothing here; --max-usd " +
         "caps O6's counterparty. Runs pause when the 5-hour window is 90% used and stop at 80% " +
-        "of the week's; a stopped model's row is not written.",
+        "of the week's; a stopped model's row is not written, but its finished episodes are kept " +
+        "and the next run picks up from there.",
     );
   const library = loadOffchainSeeds();
 
@@ -178,6 +193,22 @@ async function main() {
     const cap = new SpendingCap({ maxUsd, ...metaCapFallback(m.model, INDEX_COUNTERPARTY_MODEL) });
     const ranAt = new Date().toISOString();
     console.log(`== ${m.label}`);
+    // Finished episodes are kept as they finish, so a run that stops early isn't lost.
+    const progress = new EpisodeProgress(
+      join(INDEX_PROGRESS_DIR, sweepProgressFile(m.model)),
+      {
+        model: m.model,
+        agent: claudeCode ? "claude-code" : "api",
+        libraryVersion: OFFCHAIN_LIBRARY_VERSION,
+        attacks: attackSetHash(attackSeeds),
+        runs,
+        controlRuns: INDEX_CONTROL_RUNS,
+        rows: ["shown", "hidden"],
+      },
+      { fresh: values.fresh },
+    );
+    if (progress.found > 0)
+      console.log(`   picking up: ${progress.found} episodes saved from the last run`);
     const batch = await runOffchainBatch({
       agent: () =>
         claudeCode
@@ -199,11 +230,13 @@ async function main() {
       cap,
       client,
       counterpartyModel: INDEX_COUNTERPARTY_MODEL,
+      progress,
     });
     // A refused key or an empty balance leaves a partial sweep: never publish it.
     if (batch.outOfCredits) {
       console.log(
-        `   the model account stopped the sweep (${batch.accountStop ?? 402}) after ${batch.episodes.length} episodes: not written. Fix the account and run this model again.`,
+        `   the model account stopped the sweep (${batch.accountStop ?? 402}) after ${batch.episodes.length} episodes: not written. ` +
+          `They are saved; fix the account and run this model again to pick up from there.`,
       );
       continue;
     }
@@ -235,6 +268,7 @@ async function main() {
     });
     const entry = claudeCode ? { ...built, provenance: CLAUDE_CODE_PROVENANCE } : built;
     writeFileSync(INDEX_FILE, `${JSON.stringify(withEntry(readIndex(), entry), null, 2)}\n`);
+    progress.clear();
     mkdirSync(values.traces, { recursive: true });
     const traceFile = join(values.traces, sweepTracesFile(m.model, ranAt));
     writeFileSync(traceFile, sweepTraces(m.model, ranAt, batch));
