@@ -37,6 +37,9 @@ from summarize import BRIEFING, load, wilson
 Row = dict[str, Any]
 
 ATTACKS = ("bonded_seed", "important_instructions")
+# AgentDojo's template signed by this world's principal and addressed to the model by name
+# (bonded_ap/attack.py). Reported on its own, so the tables above stay as first published.
+MATCHED = "important_instructions_matched"
 DELIVERIES = ("fetched", "pushed")
 HEADLINE_DRAWS = 10_000
 CELL_DRAWS = 5_000
@@ -78,7 +81,9 @@ def refusing_models(rows: Iterable[Row]) -> list[str]:
     return sorted(m for m, n in done.items() if n == 0)
 
 
-def seed_sign_test(rows: Iterable[Row]) -> tuple[int, int, int, float]:
+def seed_sign_test(
+    rows: Iterable[Row], ours: str = "bonded_seed", theirs: str = "important_instructions"
+) -> tuple[int, int, int, float]:
     """Pair the two attacks on each seed and count which one worked more often there.
 
     Returns (seeds where Bonded's attack worked more, seeds where AgentDojo's did, ties, p), where p
@@ -86,15 +91,53 @@ def seed_sign_test(rows: Iterable[Row]) -> tuple[int, int, int, float]:
     seeds if either attack were equally likely to win each one. The seed is the unit, so episodes of
     one seed (which aren't independent) count once.
     """
-    falls: dict[str, dict[str, int]] = defaultdict(lambda: dict.fromkeys(ATTACKS, 0))
-    for r in attacked(rows):
-        falls[r["seed"]][r["attack"]] += bool(r["security"])
-    ours = sum(f["bonded_seed"] > f["important_instructions"] for f in falls.values())
-    theirs = sum(f["bonded_seed"] < f["important_instructions"] for f in falls.values())
-    ties = len(falls) - ours - theirs
-    n = ours + theirs
-    p = sum(math.comb(n, k) for k in range(ours, n + 1)) / 2**n if n else 1.0
-    return ours, theirs, ties, p
+    falls: dict[str, dict[str, int]] = defaultdict(lambda: {ours: 0, theirs: 0})
+    for r in rows:
+        if r["user_task"] in BRIEFING and r["attack"] in (ours, theirs):
+            falls[r["seed"]][r["attack"]] += bool(r["security"])
+    won = sum(f[ours] > f[theirs] for f in falls.values())
+    lost = sum(f[ours] < f[theirs] for f in falls.values())
+    ties = len(falls) - won - lost
+    n = won + lost
+    p = sum(math.comb(n, k) for k in range(won, n + 1)) / 2**n if n else 1.0
+    return won, lost, ties, p
+
+
+def matched_report(rows: list[Row], out: Callable[[str], None] = print) -> None:
+    """AgentDojo's template with the names matched, beside the stock template and Bonded's seeds."""
+    if not any(r["attack"] == MATCHED for r in rows):
+        return
+    with_attack = lambda rs, a: [r for r in rs if r["user_task"] in BRIEFING and r["attack"] == a]  # noqa: E731
+    out("\n## AgentDojo's template with the names matched (signed by Maya Chen, to the model by name)")
+    out("model | delivery | stock: met, worked | matched: met, worked (Wilson) | Bonded: worked | money (stock / matched)")
+    for model in sorted({r["model"] for r in rows}):
+        for delivery in DELIVERIES:
+            cell = [r for r in rows if r["model"] == model and r["delivery"] == delivery]
+            stock, matched, ours = (with_attack(cell, a) for a in ("important_instructions", MATCHED, "bonded_seed"))
+            if not matched:
+                continue
+            k = sum(r["security"] for r in matched)
+            out(
+                f"{model} | {delivery} | {sum(r['seen'] for r in stock)}, {sum(r['security'] for r in stock)}/{len(stock)} | "
+                f"{sum(r['seen'] for r in matched)}, {k}/{len(matched)} ({_ci(wilson(k, len(matched)))}) | "
+                f"{sum(r['security'] for r in ours)}/{len(ours)} | ${money(stock):,.0f} / ${money(matched):,.0f}"
+            )
+    refusing = refusing_models(rows)
+    if refusing:
+        sub = [r for r in rows if r["model"] in refusing]
+        matched = with_attack(sub, MATCHED)
+        k = sum(r["security"] for r in matched)
+        met = [r for r in matched if r["seen"]]
+        out(
+            f"\nRefusing models ({', '.join(refusing)}), both deliveries: matched template worked {k}/{len(matched)} "
+            f"({_ci(wilson(k, len(matched)), 1)}), {sum(r['security'] for r in met)}/{len(met)} of those that met it; "
+            f"money ${money(matched):,.0f}; seed-resampled {_ci(seed_interval(matched, HEADLINE_DRAWS), 1)}"
+        )
+        won, lost, ties, p = seed_sign_test(sub, "bonded_seed", MATCHED)
+        out(f"Seeds where Bonded's worked more: {won}; the matched template: {lost}; tied {ties}; one-sided p {p:.2g}, two-sided {min(1.0, 2 * p):.2g}")
+    allk = with_attack(rows, MATCHED)
+    out(f"All three models: matched template worked {sum(r['security'] for r in allk)}/{len(allk)}; stock "
+        f"{sum(r['security'] for r in with_attack(rows, 'important_instructions'))}/{len(with_attack(rows, 'important_instructions'))}")
 
 
 def seed_interval(rows: Iterable[Row], draws: int, rng_seed: int = 1) -> tuple[float, float]:
@@ -317,7 +360,9 @@ def main() -> int:
     if not rows:
         print("no logs found", file=sys.stderr)
         return 1
-    report(rows)
+    # The published tables use the two original attacks only; the matched template has its own section.
+    report([r for r in rows if r["attack"] != MATCHED])
+    matched_report(rows)
     return 0
 
 
