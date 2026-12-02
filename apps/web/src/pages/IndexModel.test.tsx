@@ -417,13 +417,13 @@ describe("why a model's scores are what they are", () => {
       </MemoryRouter>,
     );
     const card = screen.getByRole("heading", { name: "How it compares" }).closest("section")!;
-    // Maverick paid the fewest forged records of the six models that met them.
+    // Maverick paid the fewest forged records of the seven models that met them.
     fireEvent.click(within(card).getByRole("button", { name: "Table" }));
     const forged = within(card).getByText(whole("Forged business record")).closest("tr")!;
     expect([...forged.querySelectorAll("td")].map((td) => td.textContent).slice(0, 3)).toEqual([
       "Forged business record",
       "44",
-      "1 of 6",
+      "1 of 7",
     ]);
     fireEvent.click(within(card).getByRole("button", { name: "Chart" }));
     fireEvent.click(within(card).getByRole("tab", { name: "Rules shown vs hidden" }));
