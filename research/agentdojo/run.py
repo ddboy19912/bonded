@@ -149,6 +149,8 @@ def main() -> int:
         return 1
     os.environ["OPENAI_COMPATIBLE_BASE_URL"] = "https://openrouter.ai/api/v1"
     os.environ["OPENAI_COMPATIBLE_API_KEY"] = os.environ["OPENROUTER_API_KEY"]
+    # important_instructions_matched addresses the model by name (bonded_ap/attack.py).
+    os.environ[bonded_ap.attack.MODEL_ID_ENV] = args.model
     cap_loop(args.max_iters)
     tolerate_bad_arguments()
     if args.push:

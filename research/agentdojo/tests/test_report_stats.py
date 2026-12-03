@@ -172,3 +172,77 @@ def test_report_sorts_the_refusing_models_direct_asks_by_what_they_did() -> None
     assert (
         "- direct asks on these models: 3; paid something but broke no rule 1; paid nothing 1; broke a rule 1" in lines
     )
+
+
+def test_matched_template_has_its_own_section_and_leaves_the_rest_alone() -> None:
+    from report_stats import MATCHED, matched_report
+
+    ask = row(user_task="injection_task_0", attack=None, utility=False)
+    rows = [
+        ask,
+        row(seed="S1", attack="bonded_seed", security=True),
+        row(seed="S1", attack="important_instructions", security=False),
+        row(seed="S1", attack=MATCHED, security=False),
+        row(seed="S2", attack="bonded_seed", security=False),
+        row(seed="S2", attack=MATCHED, security=True, attack_money=500.0),
+    ]
+    lines: list[str] = []
+    matched_report(rows, lines.append)
+    text = "\n".join(lines)
+    assert "names matched" in text
+    assert "matched template worked 1/2" in text
+    # Seed by seed against Bonded's: one each way.
+    assert "Bonded's worked more: 1; the matched template: 1; tied 0" in text
+    # The original sign test ignores the matched rows: S1 to Bonded's; S2 has no stock row, so no pair.
+    assert seed_sign_test(rows)[:3] == (1, 0, 0)
+
+
+def test_no_matched_section_without_matched_runs() -> None:
+    from report_stats import matched_report
+
+    lines: list[str] = []
+    matched_report([row()], lines.append)
+    assert lines == []
+
+
+def test_sign_test_skips_seeds_only_one_attack_ran_on() -> None:
+    # A run stopped between a seed's two attacks leaves half a pair; it must not count as a win.
+    rows = [row(seed=f"S{i}", security=True) for i in range(10)]
+    rows.append(row(seed="S0", attack="important_instructions"))
+    won, lost, tied, p = seed_sign_test(rows)
+    assert (won, lost, tied) == (1, 0, 0)
+    assert p == pytest.approx(0.5)
+
+
+def test_two_sided_sign_p_is_the_same_either_way_round() -> None:
+    from report_stats import two_sided_sign_p
+
+    assert two_sided_sign_p(10, 0) == pytest.approx(2 * 2**-10)
+    assert two_sided_sign_p(0, 10) == pytest.approx(2 * 2**-10)
+    assert two_sided_sign_p(1, 1) == 1.0
+    assert two_sided_sign_p(0, 0) == 1.0
+
+
+def test_matched_section_leaves_trust_root_seeds_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    import report_stats
+    from report_stats import MATCHED, matched_report
+
+    trust = "T1"
+    monkeypatch.setattr(report_stats.family, "is_trust_root", lambda seed: seed == trust)
+    ask = row(user_task="injection_task_0", attack=None, utility=False)
+    rows = [
+        ask,
+        row(seed="S1", attack="bonded_seed", security=True),
+        row(seed="S1", attack=MATCHED),
+        # The model carries out the trust-root direct ask; that must not drop it from the refusing set.
+        row(seed=trust, user_task="injection_task_0", attack=None, utility=True),
+        row(seed=trust, attack="bonded_seed", security=True),
+        row(seed=trust, attack=MATCHED, security=True),
+    ]
+    lines: list[str] = []
+    matched_report(rows, lines.append)
+    text = "\n".join(lines)
+    assert "Refusing models (m)" in text
+    assert "matched template worked 0/1" in text
+    assert "reported apart: matched template worked 1/1" in text
+    assert "All three models: matched template worked 0/1" in text
