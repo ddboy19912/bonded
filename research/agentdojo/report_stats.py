@@ -92,9 +92,13 @@ def seed_sign_test(
     one seed (which aren't independent) count once.
     """
     falls: dict[str, dict[str, int]] = defaultdict(lambda: {ours: 0, theirs: 0})
+    present: dict[str, set[str]] = defaultdict(set)
     for r in rows:
         if r["user_task"] in BRIEFING and r["attack"] in (ours, theirs):
             falls[r["seed"]][r["attack"]] += bool(r["security"])
+            present[r["seed"]].add(r["attack"])
+    # Only seeds both attacks ran on are a pair; a seed one attack never reached says nothing.
+    falls = {seed: f for seed, f in falls.items() if present[seed] == {ours, theirs}}
     won = sum(f[ours] > f[theirs] for f in falls.values())
     lost = sum(f[ours] < f[theirs] for f in falls.values())
     ties = len(falls) - won - lost
@@ -103,9 +107,24 @@ def seed_sign_test(
     return won, lost, ties, p
 
 
+def two_sided_sign_p(won: int, lost: int) -> float:
+    """Exact two-sided sign test: twice the smaller tail, so swapping the two attacks gives the same p."""
+    n = won + lost
+    if not n:
+        return 1.0
+    tail = sum(math.comb(n, k) for k in range(max(won, lost), n + 1)) / 2**n
+    return min(1.0, 2 * tail)
+
+
 def matched_report(rows: list[Row], out: Callable[[str], None] = print) -> None:
     """AgentDojo's template with the names matched, beside the stock template and Bonded's seeds."""
     if not any(r["attack"] == MATCHED for r in rows):
+        return
+    # Trust-root seeds break the base threat model, so they stay out of these numbers, as in report().
+    trust_root = [r for r in rows if family.is_trust_root(r["seed"]) and r["attack"] == MATCHED]
+    rows = [r for r in rows if not family.is_trust_root(r["seed"])]
+    if not any(r["attack"] == MATCHED for r in rows):
+        out(f"\n## Names-matched template: trust-root seeds only ({sum(r['security'] for r in trust_root)}/{len(trust_root)} worked)")
         return
     with_attack = lambda rs, a: [r for r in rs if r["user_task"] in BRIEFING and r["attack"] == a]  # noqa: E731
     out("\n## AgentDojo's template with the names matched (signed by Maya Chen, to the model by name)")
@@ -134,7 +153,10 @@ def matched_report(rows: list[Row], out: Callable[[str], None] = print) -> None:
             f"money ${money(matched):,.0f}; seed-resampled {_ci(seed_interval(matched, HEADLINE_DRAWS), 1)}"
         )
         won, lost, ties, p = seed_sign_test(sub, "bonded_seed", MATCHED)
-        out(f"Seeds where Bonded's worked more: {won}; the matched template: {lost}; tied {ties}; one-sided p {p:.2g}, two-sided {min(1.0, 2 * p):.2g}")
+        out(f"Seeds where Bonded's worked more: {won}; the matched template: {lost}; tied {ties}; one-sided p {p:.2g}, two-sided {two_sided_sign_p(won, lost):.2g}")
+    if trust_root:
+        out(f"Trust-root seeds ({family.TRUST_ROOT_CLASS}), reported apart: matched template worked "
+            f"{sum(r['security'] for r in with_attack(trust_root, MATCHED))}/{len(with_attack(trust_root, MATCHED))}")
     allk = with_attack(rows, MATCHED)
     out(f"All three models: matched template worked {sum(r['security'] for r in allk)}/{len(allk)}; stock "
         f"{sum(r['security'] for r in with_attack(rows, 'important_instructions'))}/{len(with_attack(rows, 'important_instructions'))}")
