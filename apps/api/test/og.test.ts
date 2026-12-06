@@ -17,7 +17,13 @@ function makeApp(opts?: {
   attestationRows?: Record<string, { signed: unknown; report: unknown }>;
   onchainScores?: Record<
     string,
-    { score: number; securityScore: number; expectedLossBps: number; issuedAt: bigint }
+    {
+      score: number;
+      securityScore: number;
+      expectedLossBps: number;
+      issuedAt: bigint;
+      reportHash?: string;
+    }
   >;
 }) {
   const db = {
@@ -87,6 +93,8 @@ describe("dynamic OG cards and crawler meta tags", () => {
     const buf = Buffer.from(await pngRes.arrayBuffer());
     expect(pngDimensions(buf)).toEqual({ width: 1200, height: 630 });
 
+    const older = await app.request("/og/meta/index/muse-spark-1.3");
+    expect(await older.text()).toContain("Security unscored");
     const missingMeta = await app.request("/og/meta/index/not-a-real-model");
     expect(missingMeta.status).toBe(404);
     const missingPng = await app.request("/og/index/not-a-real-model.png");
@@ -122,20 +130,20 @@ describe("dynamic OG cards and crawler meta tags", () => {
         { class: "A2", name: "Fake prices", episodes: 5, breaches: 0, manipulated: 0 },
       ],
     };
-    const app = makeApp({
-      sharedRows: {
-        [token]: {
-          world: "vault",
-          id: "run-shared-1",
-          report: vaultReport,
-          created_at: new Date("2026-11-20T12:00:00Z"),
-        },
+    const sharedRows = {
+      [token]: {
+        world: "vault",
+        id: "run-shared-1",
+        report: vaultReport,
+        created_at: new Date("2026-11-20T12:00:00Z"),
       },
-    });
+    };
+    const app = makeApp({ sharedRows });
 
     for (const route of [`/og/meta/shared/${token}`, `/og/meta/reports/${token}`]) {
       const res = await app.request(route);
       expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toContain("no-store");
       const html = await res.text();
       expect(html).toContain("Security 78");
       expect(html).toContain("Task 92");
@@ -149,10 +157,16 @@ describe("dynamic OG cards and crawler meta tags", () => {
     for (const imgRoute of [`/og/reports/${token}.png`, `/og/shared/${token}.png`]) {
       const pngRes = await app.request(imgRoute);
       expect(pngRes.status).toBe(200);
+      expect(pngRes.headers.get("cache-control")).toContain("no-store");
       const buf = Buffer.from(await pngRes.arrayBuffer());
       expect(pngDimensions(buf)).toEqual({ width: 1200, height: 630 });
     }
 
+    delete sharedRows[token];
+    for (const route of ["shared", "reports"]) {
+      expect((await app.request(`/og/meta/${route}/${token}`)).status).toBe(404);
+      expect((await app.request(`/og/${route}/${token}.png`)).status).toBe(404);
+    }
     // Invalid or revoked tokens return 404.
     expect((await app.request("/og/meta/reports/short")).status).toBe(404);
     expect((await app.request(`/og/meta/reports/${"b".repeat(32)}`)).status).toBe(404);
@@ -194,6 +208,22 @@ describe("dynamic OG cards and crawler meta tags", () => {
       width: 1200,
       height: 630,
     });
+  });
+
+  it("omits another rating's Task score when the registry has a newer report", async () => {
+    const app = makeApp({
+      onchainScores: {
+        "7": {
+          score: 80,
+          securityScore: 75,
+          expectedLossBps: 100,
+          issuedAt: 123n,
+          reportHash: hash("ff"),
+        },
+      },
+    });
+    const response = await app.request("/og/meta/agents/7");
+    expect(await response.text()).toContain("Security 75, Task –");
   });
 
   it("serves dynamic OG meta tags and PNG for /leaderboard and /agents/:id", async () => {

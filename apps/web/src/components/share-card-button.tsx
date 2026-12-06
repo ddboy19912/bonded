@@ -28,11 +28,13 @@ export function CopyShareCardButton({
   };
 
   const onCopy = async () => {
+    clearTimeout(timer.current);
     setState("busy");
     flash(await copyShareCardImage(card));
   };
 
   const onDownload = async () => {
+    clearTimeout(timer.current);
     setState("busy");
     flash((await downloadShareCardImage(card)) ? "downloaded" : "failed");
   };

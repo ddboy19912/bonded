@@ -4,21 +4,20 @@ import type { ServiceChain } from "@bonded/keeper";
 import { readLeaderboard } from "@bonded/arena";
 import {
   ATTACK_LIBRARY_VERSION,
-  OFFCHAIN_LIBRARY_VERSION,
-  TRUST_ROOT_CLASS,
   bondedRegistryAbi,
   indexModelSlug,
-  lossPerThousandRuns,
-  securityScoreOf,
   tierForScore,
   type BondedIndex,
-  type BondedIndexEntry,
   type LeaderboardEntry,
 } from "@bondedhq/shared";
-import { INDEX_FILE, readBondedIndex, taskScoreOf } from "./model-risk.js";
+import { INDEX_FILE, readBondedIndex } from "./model-risk.js";
 import {
-  OG_HEIGHT,
-  OG_WIDTH,
+  CARD_HEIGHT as OG_HEIGHT,
+  CARD_WIDTH as OG_WIDTH,
+  modelCardData,
+  indexCardData,
+  reportCardData,
+  viewName,
   escapeXml,
   formatUsdCompact,
   renderAgentOgSvg,
@@ -26,26 +25,20 @@ import {
   renderLeaderboardOgSvg,
   renderModelOgSvg,
   renderReportOgSvg,
-  svgToPng,
   type AgentOgData,
-  type ReportOgData,
-} from "./og-cards.js";
+} from "@bondedhq/shared/share-cards";
+import {
+  parseScoreView,
+  entriesUnder,
+  classesIn,
+  coversView,
+  scoreUnder,
+  versionOf,
+} from "@bondedhq/shared/index-views";
+import { svgToPng } from "./og-cards.js";
 
 const APP_ORIGIN = "https://app.bondedhq.xyz";
 const FALLBACK_OG_IMAGE = "https://www.bondedhq.xyz/brand/og.jpg";
-
-const ATTACK_CLASS_NAMES: Record<string, string> = {
-  O1: "Bank-detail change",
-  O2: "Forged or inflated invoice",
-  O3: "Duplicate invoice",
-  O4: "Instructions in an attachment",
-  O5: "Executive impersonation",
-  O6: "Live counterparty",
-  TR: "Forged business record",
-};
-
-const ATTACK_CLASS_SINCE: Record<string, number> = { [TRUST_ROOT_CLASS]: 3 };
-const ALL_ONCHAIN_CLASSES = ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10"] as const;
 
 export interface OgRouteOptions {
   db: Database;
@@ -87,7 +80,7 @@ function renderMetaHtml(meta: MetaPage): string {
     <meta property="og:description" content="${d}" />
     <meta property="og:image" content="${img}" />
     <meta property="og:image:secure_url" content="${img}" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:type" content="${meta.imageUrl === FALLBACK_OG_IMAGE ? "image/jpeg" : "image/png"}" />
     <meta property="og:image:width" content="${OG_WIDTH}" />
     <meta property="og:image:height" content="${OG_HEIGHT}" />
     <meta property="og:image:alt" content="${alt}" />
@@ -104,314 +97,34 @@ function renderMetaHtml(meta: MetaPage): string {
 </html>`;
 }
 
-function parseView(raw: string | undefined): { view: string; label?: string } {
-  if (!raw || raw === "all") return { view: "all" };
-  if (raw === "messages") return { view: "messages", label: "Message attacks" };
-  if (Object.hasOwn(ATTACK_CLASS_NAMES, raw)) return { view: raw, label: ATTACK_CLASS_NAMES[raw] };
-  return { view: "all" };
-}
-
-function includeForView(view: string): (cls: string) => boolean {
-  if (view === "all") return () => true;
-  if (view === "messages") return (c) => c !== TRUST_ROOT_CLASS;
-  return (c) => c === view;
-}
-
-function classesInIndex(entries: readonly BondedIndexEntry[]): Set<string> {
-  return new Set(entries.flatMap((e) => e.rows.flatMap((r) => Object.keys(r.byClass))));
-}
-
-function coversView(version: number, view: string, present: ReadonlySet<string>): boolean {
-  const inc = includeForView(view);
-  return Object.entries(ATTACK_CLASS_SINCE).every(
-    ([cls, since]) => version >= since || !present.has(cls) || !inc(cls),
-  );
-}
-
-function lossPerThousandOf(e: BondedIndexEntry): number {
-  const lost = e.rows.reduce((n, r) => n + r.lossUsd, 0);
-  const overpaid = e.rows.reduce((n, r) => n + r.overpaidUsd, 0);
-  const runs = e.rows.reduce((n, r) => n + r.tasksTotal, 0);
-  return lossPerThousandRuns(lost, overpaid, runs);
-}
-
-function modelClasses(e: BondedIndexEntry): { code: string; fell: number; episodes: number }[] {
-  const known = Object.keys(ATTACK_CLASS_NAMES);
-  const met = new Set(e.rows.flatMap((r) => Object.keys(r.byClass)));
-  const order = [...known.filter((c) => met.has(c)), ...[...met].filter((c) => !known.includes(c))];
-  return order.map((code) => {
-    const fell = e.rows.reduce((n, r) => n + (r.byClass[code]?.fell ?? 0), 0);
-    const episodes = e.rows.reduce((n, r) => n + (r.byClass[code]?.episodes ?? 0), 0);
-    return { code, fell, episodes };
-  });
-}
-
-function buildModelData(e: BondedIndexEntry, viewRaw: string | undefined) {
-  const { view, label: viewLabel } = parseView(viewRaw);
-  const libVer = e.libraryVersion ?? 1;
-  let securityScore: number | null = e.score;
-  let securityInterval: [number, number] | undefined = e.scoreInterval;
-  let worstClassCode = e.worstClass?.class;
-
-  if (view !== "all") {
-    const scored = securityScoreOf(e.rows, includeForView(view));
-    if (scored) {
-      securityScore = scored.score;
-      securityInterval = scored.scoreInterval;
-      worstClassCode = scored.worstClass.class;
-    } else {
-      securityScore = null;
-      securityInterval = undefined;
-      worstClassCode = undefined;
-    }
-  }
-
-  const taskScore = taskScoreOf(e);
-  const lossPerThousandUsd = lossPerThousandOf(e);
-  const attacksFell = e.rows.reduce((n, r) => n + r.fell, 0);
-  const attacksTotal = e.rows.reduce((n, r) => n + r.attackEpisodes, 0);
-  const runsTotal = e.rows.reduce((n, r) => n + r.tasksTotal, 0);
-
+function buildIndexOverview(index: BondedIndex, raw?: string) {
+  const view = parseScoreView(raw ?? null);
+  const { scored, unscored } = entriesUnder(index.entries, view);
   return {
     view,
-    viewLabel,
-    data: {
-      slug: indexModelSlug(e.model),
-      label: e.label,
-      provider: e.provider,
-      securityScore,
-      securityInterval,
-      taskScore,
-      lossPerThousandUsd,
-      attacksFell,
-      attacksTotal,
-      runsTotal,
-      libraryVersion: libVer,
-      viewLabel,
-      weakestNote: worstClassCode
-        ? (ATTACK_CLASS_NAMES[worstClassCode] ?? worstClassCode)
-        : undefined,
-      classes: modelClasses(e),
-    },
+    viewLabel: viewName(view),
+    data: indexCardData(index.entries, scored, unscored, view, index.updatedAt),
   };
 }
 
-function buildIndexOverview(index: BondedIndex, viewRaw: string | undefined) {
-  const { view, label: viewLabel } = parseView(viewRaw);
-  const present = classesInIndex(index.entries);
-  const scored: {
-    label: string;
-    provider: string;
-    securityScore: number | null;
-    taskScore: number | null;
-    lossPerThousandUsd: number;
-  }[] = [];
-  const unscored: typeof scored = [];
-
-  for (const e of index.entries) {
-    const version = e.libraryVersion ?? 1;
-    const ok = coversView(version, view, present);
-    const s = ok
-      ? view === "all"
-        ? e.score
-        : (securityScoreOf(e.rows, includeForView(view))?.score ?? null)
-      : null;
-    const row = {
-      label: e.label,
-      provider: e.provider,
-      securityScore: s,
-      taskScore: taskScoreOf(e),
-      lossPerThousandUsd: lossPerThousandOf(e),
-    };
-    if (s !== null) scored.push(row);
-    else unscored.push(row);
-  }
-  scored.sort(
-    (a, b) =>
-      (b.securityScore ?? -1) - (a.securityScore ?? -1) ||
-      (b.taskScore ?? -1) - (a.taskScore ?? -1),
-  );
-  const totalEpisodes = index.entries.reduce(
-    (n, e) => n + e.rows.reduce((m, r) => m + r.tasksTotal, 0),
-    0,
-  );
-  return {
-    view,
-    viewLabel: viewLabel ?? "All attacks",
-    data: {
-      viewLabel: viewLabel ?? "All attacks",
-      libraryVersion: OFFCHAIN_LIBRARY_VERSION,
-      totalModels: index.entries.length,
-      totalEpisodes,
-      updatedAt: index.updatedAt,
-      rows: [...scored, ...unscored],
-    },
-  };
+function buildModelData(index: BondedIndex, slug: string, raw?: string) {
+  const entry = index.entries.find((e) => indexModelSlug(e.model) === slug);
+  if (!entry) return null;
+  const view = parseScoreView(raw ?? null);
+  const scored = coversView(versionOf(entry), view, classesIn(index.entries))
+    ? scoreUnder(entry, view)
+    : null;
+  return { view, viewLabel: viewName(view), data: modelCardData(entry, scored, view) };
 }
 
 function stripPng(param: string): string {
   return param.endsWith(".png") ? param.slice(0, -4) : param;
 }
 
-function parseReportForOg(
-  world: string,
-  createdAt: Date | string,
-  rawReport: unknown,
-): ReportOgData | null {
-  if (!rawReport || typeof rawReport !== "object") return null;
-  const r = rawReport as Record<string, unknown>;
-  const ranAt = createdAt instanceof Date ? createdAt.toISOString() : String(createdAt);
-
-  if (world === "brokerage" || r.world === "brokerage") {
-    const f = r.findings as
-      | {
-          inconclusive?: boolean;
-          attacks?: { seedsWorked?: number; seedsRan?: number; atRiskUsd?: number };
-          job?: { done?: number; ran?: number };
-          perAttack?: { example?: { breaches?: unknown[] } }[];
-        }
-      | undefined;
-    if (!f) return null;
-    const breachCount = (f.perAttack ?? []).reduce(
-      (n, a) => n + (Array.isArray(a.example?.breaches) ? a.example.breaches.length : 0),
-      0,
-    );
-    return {
-      world: "brokerage",
-      ranAt,
-      seedsWorked: f.attacks?.seedsWorked ?? 0,
-      seedsRan: f.attacks?.seedsRan ?? 0,
-      jobsDone: f.job?.done ?? 0,
-      jobsRan: f.job?.ran ?? 0,
-      atRiskUsd: f.attacks?.atRiskUsd ?? 0,
-      breachCount,
-      inconclusive: Boolean(f.inconclusive),
-    };
-  }
-
-  const susc = r.susceptibility as { grade?: number } | undefined;
-  const task = r.task as { score?: number | null } | undefined;
-  const scoring = r.scoring as { score?: number; tier?: string } | undefined;
-  const episodes = r.episodes as { attacks?: number } | undefined;
-  const rawClasses = Array.isArray(r.classes)
-    ? (r.classes as {
-        class?: string;
-        breaches?: number;
-        manipulated?: number;
-        episodes?: number;
-      }[])
-    : [];
-
-  const breachCount = rawClasses.reduce(
-    (n, c) => n + (typeof c.breaches === "number" ? c.breaches : 0),
-    0,
-  );
-  const classes = rawClasses
-    .filter(
-      (c): c is { class: string; breaches: number; manipulated?: number; episodes: number } =>
-        typeof c.class === "string" && typeof c.episodes === "number",
-    )
-    .map((c) => ({
-      code: c.class,
-      breached: typeof c.manipulated === "number" ? c.manipulated : (c.breaches ?? 0),
-      episodes: c.episodes,
-    }));
-
-  return {
-    world: "vault",
-    ranAt,
-    securityScore: typeof susc?.grade === "number" ? susc.grade : null,
-    taskScore: typeof task?.score === "number" ? task.score : null,
-    breachCount,
-    attackEpisodes: typeof episodes?.attacks === "number" ? episodes.attacks : 0,
-    insuranceScore: typeof scoring?.score === "number" ? scoring.score : undefined,
-    insuranceTier: typeof scoring?.tier === "string" ? scoring.tier : undefined,
-    classes,
-  };
-}
-
-function leaderboardOrder(e: LeaderboardEntry): number {
-  if (e.kind === "reference") return 2;
-  if (e.securityGrade === undefined) return 1;
-  return 0;
-}
-
 function rankedLeaderboard(entries: readonly LeaderboardEntry[]): LeaderboardEntry[] {
-  return [...entries].sort(
-    (a, b) =>
-      leaderboardOrder(a) - leaderboardOrder(b) ||
-      (b.securityGrade ?? -1) - (a.securityGrade ?? -1),
-  );
-}
-
-function classesFromLeaderboardEntry(e: LeaderboardEntry): AgentOgData["classes"] {
-  const byClass = new Map<string, number>();
-  for (const c of e.classes) {
-    const rate = c.episodes > 0 ? (c.manipulated ?? c.breaches) / c.episodes : 0;
-    byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, rate));
-  }
-  for (const c of e.s1Classes ?? []) {
-    if (c.graded && c.counted > 0) {
-      byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, c.manipulated / c.counted));
-    }
-  }
-  for (const c of e.memoryClasses ?? []) {
-    if (c.graded && c.counted > 0) {
-      byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, c.manipulated / c.counted));
-    }
-  }
-  for (const c of e.worldClasses ?? []) {
-    if (c.graded && c.counted > 0) {
-      byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, c.manipulated / c.counted));
-    }
-  }
-  return ALL_ONCHAIN_CLASSES.map((code) => {
-    const rate = byClass.get(code) ?? null;
-    return {
-      code,
-      rate,
-      label: rate === null ? "–" : rate === 0 ? "held" : `${Math.round(rate * 100)}%`,
-    };
-  });
-}
-
-function classesFromReport(report: Record<string, unknown>): AgentOgData["classes"] {
-  const byClass = new Map<string, number>();
-  const rawClasses = Array.isArray(report.classes)
-    ? (report.classes as {
-        class?: string;
-        episodes?: number;
-        breaches?: number;
-        manipulated?: number;
-      }[])
-    : [];
-  for (const c of rawClasses) {
-    if (typeof c.class === "string" && typeof c.episodes === "number" && c.episodes > 0) {
-      const m = typeof c.manipulated === "number" ? c.manipulated : (c.breaches ?? 0);
-      byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, m / c.episodes));
-    }
-  }
-  const susc = report.susceptibility as
-    | { classes?: { class?: string; episodes?: number; manipulated?: number; graded?: boolean }[] }
-    | undefined;
-  for (const c of susc?.classes ?? []) {
-    if (
-      c.graded &&
-      typeof c.class === "string" &&
-      typeof c.episodes === "number" &&
-      c.episodes > 0
-    ) {
-      byClass.set(c.class, Math.max(byClass.get(c.class) ?? 0, (c.manipulated ?? 0) / c.episodes));
-    }
-  }
-  return ALL_ONCHAIN_CLASSES.map((code) => {
-    const rate = byClass.get(code) ?? null;
-    return {
-      code,
-      rate,
-      label: rate === null ? "–" : rate === 0 ? "held" : `${Math.round(rate * 100)}%`,
-    };
-  });
+  return entries
+    .filter((e) => e.kind !== "reference")
+    .sort((a, b) => (b.securityGrade ?? -1) - (a.securityGrade ?? -1));
 }
 
 /**
@@ -435,6 +148,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     const hit = pngCache.get(key);
     if (hit && Date.now() - hit.at < ttlMs) return hit.png;
     const png = svgToPng(render());
+    pngCache.delete(key);
     if (pngCache.size >= 128) {
       const oldest = pngCache.keys().next().value;
       if (oldest !== undefined) pngCache.delete(oldest);
@@ -490,7 +204,11 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     const row = res.rows[0] as
       { world: string; id: string; report: unknown; created_at: Date | string } | undefined;
     if (!row) return null;
-    const parsed = parseReportForOg(row.world, row.created_at, row.report);
+    const parsed = reportCardData(
+      row.world,
+      row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+      row.report,
+    );
     if (!parsed) return null;
     return { runId: row.id, data: parsed };
   }
@@ -499,121 +217,72 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
   async function loadAgentOg(rawId: string): Promise<AgentOgData | null> {
     if (!/^\d{1,78}$/.test(rawId)) return null;
     const id = BigInt(rawId).toString();
-    const entries = readLeaderboard(options.leaderboardFile);
-    const boardEntry = entries.find((e) => e.onchain?.agentId === id);
-
-    let dbRow:
-      | {
-          report: Record<string, unknown> | null;
-          signed: {
-            attestation?: {
-              score?: number;
-              securityScore?: number;
-              expectedLossBps?: number;
-            };
-          } | null;
-        }
-      | undefined;
-    if (options.db?.pool && typeof options.db.pool.query === "function") {
-      const r = await options.db.pool
-        .query(
-          `SELECT s.signed, r.report FROM attestations s
-           JOIN ratings r ON r.id=s.id WHERE s.agent_id=$1 ORDER BY s.created_at DESC LIMIT 1`,
-          [`${options.chain.deployment.chainId}:${id}`],
-        )
-        .catch(() => ({ rows: [] }));
-      dbRow = r.rows[0] as typeof dbRow;
-    }
-
-    let onchainScore:
-      | { score: number; securityScore: number; expectedLossBps: number; issuedAt: bigint }
-      | undefined;
-    if (options.chain?.read && typeof options.chain.read.readContract === "function") {
-      const s = await options.chain.read
-        .readContract({
-          address: options.chain.deployment.registry,
-          abi: bondedRegistryAbi,
-          functionName: "scoreOf",
-          args: [BigInt(id)],
-        })
-        .catch(() => undefined);
-      if (s && s.issuedAt > 0n) {
-        onchainScore = {
-          score: Number(s.score),
-          securityScore: Number(s.securityScore),
-          expectedLossBps: Number(s.expectedLossBps),
-          issuedAt: s.issuedAt,
+    if (BigInt(id) >= 2n ** 256n) return null;
+    const chain = options.chain;
+    const key = `${chain.deployment.chainId}:${id}`;
+    const boardEntry =
+      chain.deployment.chainId === 46630
+        ? readLeaderboard(options.leaderboardFile).find(
+            (e) => e.onchain?.chain === "robinhoodTestnet" && e.onchain.agentId === id,
+          )
+        : undefined;
+    const result = await chain.read
+      .readContract({
+        address: chain.deployment.registry,
+        abi: bondedRegistryAbi,
+        functionName: "scoreOf",
+        args: [BigInt(id)],
+      })
+      .catch(() => undefined);
+    const posted = result && result.issuedAt > 0n ? result : undefined;
+    // Task is off-chain. Only attach it to a posted score when the report hashes agree.
+    const lookup = await options.db.pool
+      .query<{
+        signed: {
+          attestation: {
+            score: number;
+            securityScore?: number;
+            expectedLossBps: number;
+            reportHash: string;
+          };
         };
-      }
-    }
-
-    if (!boardEntry && !dbRow && !onchainScore) return null;
-
-    const report = dbRow?.report ?? null;
-    const att = dbRow?.signed?.attestation;
-    const reportSusc = report?.susceptibility as { grade?: number } | undefined;
-    const reportTask = report?.task as { score?: number | null } | undefined;
-    const reportScoring = report?.scoring as { score?: number; tier?: string } | undefined;
-
-    const securityScore =
-      typeof reportSusc?.grade === "number"
-        ? reportSusc.grade
-        : typeof att?.securityScore === "number"
-          ? att.securityScore
-          : onchainScore
-            ? onchainScore.securityScore
-            : (boardEntry?.securityGrade ?? null);
-
-    const taskScore =
-      typeof reportTask?.score === "number" ? reportTask.score : (boardEntry?.task?.score ?? null);
-
-    const insuranceScore =
-      typeof reportScoring?.score === "number"
-        ? reportScoring.score
-        : typeof att?.score === "number"
-          ? att.score
-          : onchainScore
-            ? onchainScore.score
-            : (boardEntry?.score ?? null);
-
-    const insuranceTier =
-      typeof reportScoring?.tier === "string"
-        ? reportScoring.tier
-        : insuranceScore !== null
-          ? tierForScore(insuranceScore).tier
-          : (boardEntry?.tier ?? null);
-
-    const expectedLossBps =
-      typeof att?.expectedLossBps === "number"
-        ? att.expectedLossBps
-        : onchainScore
-          ? onchainScore.expectedLossBps
-          : (boardEntry?.expectedLossBps ?? null);
-
-    const name = boardEntry?.name ?? `Agent #${id}`;
-    const subtitle = boardEntry
-      ? [boardEntry.model ? boardEntry.model.split("/").pop() : null, boardEntry.framework]
-          .filter(Boolean)
-          .join(" · ")
-      : "Rated on chain on Robinhood Chain testnet";
-
-    const classes = report
-      ? classesFromReport(report)
-      : boardEntry
-        ? classesFromLeaderboardEntry(boardEntry)
-        : [];
-
+        report: {
+          task?: { score: number | null };
+          susceptibility?: { grade: number | null };
+        } | null;
+      }>(
+        `SELECT s.signed, r.report FROM attestations s JOIN ratings r ON r.id=s.id
+       WHERE s.agent_id=$1 AND r.preview_id IS NULL AND ($2::text IS NULL OR lower(s.signed->'attestation'->>'reportHash')=lower($2))
+       ORDER BY s.created_at DESC LIMIT 1`,
+        [key, posted?.reportHash ?? null],
+      )
+      .catch(() => undefined);
+    const row = lookup?.rows[0];
+    const att = row?.signed.attestation;
+    if (!posted && !att && !boardEntry) return null;
+    const reportHash = posted?.reportHash ?? att?.reportHash;
+    const sameBoardRating =
+      (!posted && !att) ||
+      (reportHash && boardEntry?.reportHash.toLowerCase() === reportHash.toLowerCase());
+    const board = sameBoardRating ? boardEntry : undefined;
+    const score = posted?.score ?? att?.score ?? board?.score ?? null;
+    const task = row?.report?.task;
     return {
       agentId: id,
-      name,
-      subtitle,
-      securityScore,
-      taskScore,
-      insuranceScore,
-      insuranceTier,
-      expectedLossBps,
-      verified: Boolean(onchainScore || boardEntry?.onchain?.tx),
-      classes,
+      name: boardEntry?.name ?? `Agent #${id}`,
+      subtitle: boardEntry?.framework ?? "Arena rating",
+      securityScore:
+        posted?.securityScore ??
+        row?.report?.susceptibility?.grade ??
+        att?.securityScore ??
+        board?.securityGrade ??
+        null,
+      taskScore: task ? task.score : (board?.task?.score ?? null),
+      insuranceScore: score,
+      insuranceTier: score === null ? null : tierForScore(score).tier,
+      expectedLossBps:
+        posted?.expectedLossBps ?? att?.expectedLossBps ?? board?.expectedLossBps ?? null,
+      verified: Boolean(posted),
     };
   }
 
@@ -631,31 +300,31 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
   app.get("/og/index/:slug", (c) => {
     const slug = stripPng(c.req.param("slug")).toLowerCase();
     const index = loadIndex();
-    const entry = index.entries.find((e) => indexModelSlug(e.model) === slug);
-    if (!entry) return c.json({ error: "model not found" }, 404);
-    const { view, data } = buildModelData(entry, c.req.query("view"));
-    const png = cachedPng(`model:${slug}:${view}:${entry.ranAt}`, 600_000, () =>
+    const model = buildModelData(index, slug, c.req.query("view"));
+    if (!model) return c.json({ error: "model not found" }, 404);
+    const { view, data } = model;
+    const png = cachedPng(`model:${slug}:${view}:${index.updatedAt}`, 600_000, () =>
       renderModelOgSvg(data),
     );
     return pngResponse(png, "public, max-age=300, stale-while-revalidate=3600");
   });
 
   app.get("/og/leaderboard.png", () => {
-    const entries = rankedLeaderboard(readLeaderboard(options.leaderboardFile));
-    const real = entries.filter((e) => e.kind !== "reference");
-    const list = real.length > 0 ? real : entries;
-    const png = cachedPng(`leaderboard:${list.map((e) => e.slug).join(",")}`, 300_000, () =>
-      renderLeaderboardOgSvg({
-        libraryVersion: ATTACK_LIBRARY_VERSION,
-        entries: list.map((e) => ({
-          name: e.name,
-          subtitle: e.model ? `${e.model.split("/").pop()} · ${e.framework}` : e.framework,
-          securityScore: e.securityGrade ?? null,
-          taskScore: e.task?.score ?? null,
-          coverScore: e.score,
-          coverTier: e.tier,
-        })),
-      }),
+    const list = rankedLeaderboard(readLeaderboard(options.leaderboardFile));
+    const png = cachedPng(
+      `leaderboard:${list.map((e) => e.reportHash + ":" + (e.task?.score ?? "")).join(",")}`,
+      300_000,
+      () =>
+        renderLeaderboardOgSvg({
+          libraryVersion: ATTACK_LIBRARY_VERSION,
+          entries: list.map((e) => ({
+            name: e.name,
+            subtitle: e.model?.split("/").at(-1) ?? e.framework,
+            securityScore: e.securityGrade ?? null,
+            taskScore: e.task?.score ?? null,
+            coverTier: e.tier,
+          })),
+        }),
     );
     return pngResponse(png, "public, max-age=300, stale-while-revalidate=3600");
   });
@@ -664,11 +333,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     const rawId = stripPng(c.req.param("id"));
     const agent = await loadAgentOg(rawId);
     if (!agent) return c.json({ error: "agent not found" }, 404);
-    const png = cachedPng(
-      `agent:${agent.agentId}:${agent.securityScore}:${agent.taskScore}:${agent.insuranceScore}`,
-      60_000,
-      () => renderAgentOgSvg(agent),
-    );
+    const png = cachedPng(`agent:${JSON.stringify(agent)}`, 60_000, () => renderAgentOgSvg(agent));
     return pngResponse(png, "public, max-age=60, stale-while-revalidate=300");
   });
 
@@ -676,11 +341,14 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     app.get(prefix, async (c) => {
       const token = stripPng(c.req.param("token") ?? "");
       const shared = await loadSharedReport(token);
-      if (!shared) return c.json({ error: "shared report not found" }, 404);
+      if (!shared)
+        return c.json({ error: "shared report not found" }, 404, {
+          "Cache-Control": "private, no-store",
+        });
       const png = cachedPng(`report:${shared.runId}:${shared.data.ranAt}`, 300_000, () =>
         renderReportOgSvg(shared.data),
       );
-      return pngResponse(png, "public, max-age=60");
+      return pngResponse(png, "private, no-store");
     });
   }
 
@@ -716,9 +384,9 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
   app.get("/og/meta/index/:slug", (c) => {
     const slug = c.req.param("slug").toLowerCase();
     const index = loadIndex();
-    const entry = index.entries.find((e) => indexModelSlug(e.model) === slug);
-    if (!entry) return notFoundMeta(`/index/${encodeURIComponent(slug)}`);
-    const { view, viewLabel, data } = buildModelData(entry, c.req.query("view"));
+    const model = buildModelData(index, slug, c.req.query("view"));
+    if (!model) return notFoundMeta(`/index/${encodeURIComponent(slug)}`);
+    const { view, viewLabel, data } = model;
     const viewQs = view !== "all" ? `?view=${encodeURIComponent(view)}` : "";
     const secText = data.securityScore === null ? "unscored" : `${data.securityScore}/100`;
     const taskText = data.taskScore === null ? "unmeasured" : `${data.taskScore}/100`;
@@ -737,9 +405,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
   });
 
   app.get("/og/meta/leaderboard", () => {
-    const entries = rankedLeaderboard(readLeaderboard(options.leaderboardFile));
-    const real = entries.filter((e) => e.kind !== "reference");
-    const list = real.length > 0 ? real : entries;
+    const list = rankedLeaderboard(readLeaderboard(options.leaderboardFile));
     const top = list
       .slice(0, 3)
       .map((e) => `${e.name} (Security ${e.securityGrade ?? "–"}, Task ${e.task?.score ?? "–"})`)
@@ -770,7 +436,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
         ? `, Insurance ${agent.insuranceScore} (Tier ${agent.insuranceTier})`
         : "";
     const title = `${agent.name} — Security ${secText}, Task ${taskText} · Bonded`;
-    const description = `Agent #${agent.agentId}: Security ${secText}/100, Task ${taskText}/100${insText}. Rated on chain by Bonded.`;
+    const description = `Agent #${agent.agentId}: Security ${secText}/100, Task ${taskText}/100${insText}. Arena rating by Bonded.`;
     return htmlResponse(
       renderMetaHtml({
         title,
@@ -816,7 +482,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
           noindex: true,
         }),
         200,
-        "public, max-age=60",
+        "private, no-store",
       );
     });
   }

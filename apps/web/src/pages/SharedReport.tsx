@@ -44,6 +44,7 @@ export function SharedReport() {
       <Unavailable error={shared.error} onRetry={() => void shared.refetch()} />
     );
   const { run, world, label } = shared.data;
+  const card = reportShareCard(run, world);
   return (
     <Page
       eyebrow="Shared report"
@@ -68,7 +69,7 @@ export function SharedReport() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CopyShareCardButton card={reportShareCard(run, world)} />
+          {card && <CopyShareCardButton card={card} />}
           <SavePdfButton fileName={reportFileName(world, run.created_at)} />
         </div>
       </section>

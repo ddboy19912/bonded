@@ -56,13 +56,14 @@ export function ShareReport({
     }
     await Promise.resolve(onChanged()).catch(() => undefined);
   };
+  const card = run && reportShareCard(run, world);
   const url = token ? sharedReportUrl(token) : undefined;
   return (
     <section className="mt-12 flex flex-col gap-3 border-t border-line pt-8 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xl font-medium tracking-[-0.03em]">Share this report</p>
         <div className="flex flex-wrap items-center gap-2">
-          {run && <CopyShareCardButton card={reportShareCard(run, world)} size="sm" />}
+          {card && <CopyShareCardButton card={card} size="sm" />}
           {pdfFileName && <SavePdfButton fileName={pdfFileName} size="sm" />}
         </div>
       </div>

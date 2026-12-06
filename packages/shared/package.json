@@ -30,6 +30,14 @@
     "./agent-url": {
       "types": "./dist/agent-url.d.ts",
       "import": "./dist/agent-url.js"
+    },
+    "./share-cards": {
+      "types": "./dist/share-cards.d.ts",
+      "import": "./dist/share-cards.js"
+    },
+    "./index-views": {
+      "types": "./dist/index-views.d.ts",
+      "import": "./dist/index-views.js"
     }
   },
   "files": [
