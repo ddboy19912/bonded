@@ -33,6 +33,7 @@ import { Status } from "./pages/Status";
 import { Inbox } from "./pages/Inbox";
 import { Gate } from "./pages/Gate";
 import { GateAccount } from "./pages/GateAccount";
+import { GateWatchStart } from "./pages/GateWatchStart";
 import { GateVerify } from "./pages/GateVerify";
 import { Privacy } from "./pages/Privacy";
 import { SharedReport } from "./pages/SharedReport";
@@ -70,6 +71,7 @@ const router = createBrowserRouter([
       { path: "/status", element: <Status /> },
       { path: "/inbox", element: <Inbox /> },
       { path: "/gate", element: <Gate /> },
+      { path: "/gate/watch", element: <GateWatchStart /> },
       { path: "/gate/verify", element: <GateVerify /> },
       { path: "/gate/:accountId", element: <GateAccount /> },
       { path: "/developers", element: <Developers /> },

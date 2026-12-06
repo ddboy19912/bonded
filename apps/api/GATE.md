@@ -70,6 +70,12 @@ Public (no sign-in):
 The public routes give hashes only, the same ones that go on chain, and not how many decisions a
 day had.
 
+## First-visit samples
+
+`POST /gate/sample-test` runs a fixed pair of invoices through a scripted clerk and its repaired version. The response includes the attempted amounts, broken rules and excess paid in cents. The sample only uses in-memory payment data.
+
+`GET /gate/sample-receipt` returns a fixed example decision signed with the service receipt key, its rule input and an inclusion proof for a separate off-chain sample log. Both sample routes are public.
+
 ## Watch mode
 
 Payments read after they were made (`gate-watch.ts`). Nothing here can stop a payment.
@@ -77,6 +83,7 @@ Payments read after they were made (`gate-watch.ts`). Nothing here can stop a pa
 | Route | What it does |
 |---|---|
 | `POST /payments/watched` | API key. Up to 100 payments already made: `{ id, account, amountUsd, reference?, paidAt }`. The same `id` records nothing |
+| `POST /gate/watches` | Owner. Create a monitor account and its first public wallet together, without issuing an API key. Send a UUID `requestId`, `chainId`, `address`, `maxPaymentUsd` and `maxDailyUsd`. Retrying the same request returns the account. |
 | `GET /gate/watch-chains` | Public. The chains a wallet can be watched on |
 | `GET /gate/accounts/:id/wallets`, `POST`, `DELETE .../:walletId` | Owner. Public addresses to read |
 | `GET /gate/accounts/:id/watched` | Owner. The payments seen, newest first |

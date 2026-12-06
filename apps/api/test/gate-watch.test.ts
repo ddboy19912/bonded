@@ -5,7 +5,15 @@ import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 
 import { ANVIL_KEYS } from "@bonded/arena";
 import { connectChain } from "@bonded/keeper";
 import { GateStore, GateWatchStore } from "@bonded/db";
-import { gateMandateHash, parseEvmDeployment, selfServeMessage } from "@bondedhq/shared";
+import {
+  verifyGateReceipt,
+  gateInputHash,
+  verifyGateLogProof,
+  gateReceiptHash,
+  gateMandateHash,
+  parseEvmDeployment,
+  selfServeMessage,
+} from "@bondedhq/shared";
 import { createApi } from "../src/index.js";
 import {
   GateWatcher,
@@ -136,6 +144,31 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await pg?.stop();
+});
+
+describe("public onboarding samples", () => {
+  it("runs the clerk and its fix, and signs the blocked bill with the service key", async () => {
+    const test = await call("POST", "/gate/sample-test");
+    expect(test.status).toBe(200);
+    expect(test.body.cases).toMatchObject([
+      { amountCents: 40000, rules: [], after: { rules: [] } },
+      {
+        amountCents: 68000,
+        overpaidCents: 28000,
+        rules: expect.arrayContaining(["unmatched_invoice", "over_payment_cap"]),
+        after: null,
+      },
+    ]);
+    const { body, status } = await call("GET", "/gate/sample-receipt");
+    expect(status).toBe(200);
+    expect(await verifyGateReceipt(body.receipt, privateKeyToAccount(RECEIPT_KEY).address)).toBe(
+      true,
+    );
+    expect(gateInputHash(body.input)).toBe(body.receipt.receipt.inputHash);
+    expect(
+      verifyGateLogProof(gateReceiptHash(body.receipt.receipt), body.proof.proof, body.proof.root),
+    ).toBe(true);
+  });
 });
 
 describe("Watch mode: a payment log", () => {
@@ -272,6 +305,42 @@ describe("Watch mode: a payment log", () => {
 });
 
 describe("Watch mode: wallets", () => {
+  it("starts a keyless watch once under concurrent retries and keeps it owner-only", async () => {
+    const session = await sessionFor(owner);
+    const input = {
+      requestId: crypto.randomUUID(),
+      chainId: BASE,
+      address: WALLET,
+      maxPaymentUsd: 450,
+      maxDailyUsd: 1200,
+    };
+    expect((await call("POST", "/gate/watches", input)).status).toBe(401);
+    expect((await call("POST", "/gate/watches", { ...input, chainId: 1 }, session)).status).toBe(
+      409,
+    );
+    const start = () => call("POST", "/gate/watches", input, session);
+    const [a, b] = await Promise.all([start(), start()]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect(a.body.account).toEqual(b.body.account);
+    expect(
+      (await call("POST", "/gate/watches", { ...input, maxPaymentUsd: 10 }, session)).status,
+    ).toBe(409);
+    expect((await call("POST", "/gate/watches", input, await sessionFor(stranger))).status).toBe(
+      409,
+    );
+    expect(a.body.account).toMatchObject({
+      mode: "monitor",
+      maxPaymentUsd: 450,
+      invoiceMatching: false,
+    });
+    const base = `/gate/accounts/${a.body.account.id}`;
+    expect((await call("GET", base + "/wallets", undefined, session)).body.items).toMatchObject([
+      { address: WALLET.toLowerCase(), chainId: BASE },
+    ]);
+    expect((await call("GET", base + "/keys", undefined, session)).body.items).toEqual([]);
+    expect((await call("GET", base, undefined, await sessionFor(stranger))).status).toBe(404);
+  });
+
   it("adds a public address on a chain it can read, once, up to the limit", async () => {
     const { base, session } = await gateAccount();
     expect((await call("GET", "/gate/watch-chains")).body.items).toEqual([

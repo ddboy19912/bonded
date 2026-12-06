@@ -64,9 +64,9 @@ export const START = [
     text: "Real attacks on your agent. A Security and a Task score.",
   },
   {
-    to: "/gate",
-    title: "Set up the payment gate",
-    text: "Your rules, checked before your agent pays.",
+    to: "/gate/watch",
+    title: "Watch an agent wallet in 30 seconds",
+    text: "Get alerts when stablecoin transfers break your rules.",
   },
   {
     to: "/index",
@@ -121,7 +121,11 @@ function Hero() {
       <ol className="ov-paths">
         {START.map((p, i) => (
           <li key={p.to} className="contents">
-            <Link to={p.to} className="ov-path" data-main={i === 0}>
+            <Link
+              to={p.to}
+              className="ov-path"
+              data-main={p.to === "/gate/watch" || p.to === TEST_AGENT}
+            >
               <span className="ov-path-top">
                 <span className="ov-lab">{String(i + 1).padStart(2, "0")}</span>
                 {details[i] && <span className="ov-lab">{details[i]}</span>}

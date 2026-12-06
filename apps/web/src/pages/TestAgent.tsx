@@ -81,6 +81,7 @@ import {
   Unavailable,
   linkClass,
 } from "../components/ui";
+import { SampleTest } from "../components/sample-test";
 import { SignInButton } from "../components/sign-in";
 import { ConfirmButton } from "../components/gate/common";
 
@@ -435,8 +436,7 @@ export function TestAgent() {
       back={{ to: "/agents", label: "All agents" }}
       intro={
         <>
-          See how your agent holds up against Bonded&apos;s red team. It&apos;s free: sign in with
-          your email.{" "}
+          Try the sample agent without signing in, or connect your own for a free preview.{" "}
           <button
             type="button"
             onClick={() => setAbout(true)}
@@ -461,13 +461,21 @@ export function TestAgent() {
         </>
       }
     >
+      {!previewId && (
+        <SampleTest
+          onConnect={() => {
+            stepsRef.current?.focus({ preventScroll: true });
+            stepsRef.current?.scrollIntoView?.({ block: "start" });
+          }}
+        />
+      )}
       {blockedLine && !p?.ratingId && (
         <Note tone="warn" title={blockedLine}>
           You can still connect your agent and run connection checks now, so it's ready to start
           then.
         </Note>
       )}
-      <div ref={stepsRef} className="flex max-w-[52rem] scroll-mt-24 flex-col gap-16">
+      <div tabIndex={-1} ref={stepsRef} className="flex max-w-[52rem] scroll-mt-24 flex-col gap-16">
         <PreviewProblems
           previewId={previewId}
           signedIn={Boolean(session)}

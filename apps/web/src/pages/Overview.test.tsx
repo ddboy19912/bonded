@@ -97,10 +97,10 @@ describe("the overview's top agents", () => {
 
 describe("the overview's way in", () => {
   it("starts with testing an agent, then the payment gate, and needs no wallet for any of them", () => {
-    expect(START.map((p) => p.to)).toEqual(["/agents/test", "/gate", "/index"]);
+    expect(START.map((p) => p.to)).toEqual(["/agents/test", "/gate/watch", "/index"]);
     for (const p of START) {
       expect(p.text.split(" ").length, p.title).toBeLessThanOrEqual(12);
-      expect(`${p.title} ${p.text}`, p.title).not.toMatch(/wallet|deposit|underwrite|vault/i);
+      expect(`${p.title} ${p.text}`, p.title).not.toMatch(/deposit|underwrite|vault/i);
     }
   });
 });
@@ -187,7 +187,11 @@ describe("the overview page", () => {
       "Test your agent.Then hold itto your rules.",
     );
     const links = START.map((p) => screen.getByRole("link", { name: new RegExp(p.title) }));
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/agents/test", "/gate", "/index"]);
+    expect(links.map((l) => l.getAttribute("href"))).toEqual([
+      "/agents/test",
+      "/gate/watch",
+      "/index",
+    ]);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Which models are hardest to trick into paying.",
       "Attacks written to trick agents into paying.",
@@ -203,8 +207,8 @@ describe("the overview page", () => {
     expect(
       screen.getByRole("link", { name: "An agent was tricked by o1-x" }).getAttribute("href"),
     ).toBe("/arena/episodes/e2");
-    // Signed out: no wallet talk and no roles.
-    expect(screen.queryByText(/wallet/i)).toBeNull();
+    // A visitor can start a watch without connecting a wallet.
+    expect(screen.queryByText(/connect your wallet/i)).toBeNull();
     expect(screen.queryByText("Your on-chain roles")).toBeNull();
   });
 

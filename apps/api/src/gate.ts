@@ -34,7 +34,8 @@ import type { SessionWallet } from "./sessions.js";
 import { Notifier, type EmailSender } from "./notifications.js";
 import type { SecretBox } from "./secrets.js";
 import { alertOwner, decisionView, runGateCheck, type GateCheckRequest } from "./gate-check.js";
-import { gateWatchRoutes } from "./gate-watch.js";
+import { runSampleTest, sampleReceipt } from "./gate-sample.js";
+import { gateWatchRoutes, walletInput } from "./gate-watch.js";
 import { gateBudgetRoutes } from "./gate-budget.js";
 import { gateCardHookRoutes, type GateCardHookOptions } from "./gate-card-hook.js";
 
@@ -130,6 +131,9 @@ const accountInput = z.strictObject({
   /** A name for the first API key. */
   keyLabel: text(80).optional(),
 });
+const watchInput = walletInput
+  .pick({ chainId: true, address: true })
+  .extend({ requestId: uuid, maxPaymentUsd: cents, maxDailyUsd: cents });
 const accountPatch = z
   .strictObject({
     name: text(80).optional(),
@@ -349,6 +353,60 @@ export function gateRoutes(
         types: GATE_RECEIPT_TYPES,
         primaryType: "GateReceipt",
       });
+    }),
+  );
+
+  app.post(
+    "/gate/sample-test",
+    handle(async (c) => {
+      limited(c, options.reads);
+      c.header("Cache-Control", "no-store");
+      return c.json(runSampleTest());
+    }),
+  );
+
+  app.get(
+    "/gate/sample-receipt",
+    handle(async (c) => {
+      limited(c, options.reads);
+      if (!options.receiptKey) throw new Refused(503, "The sample receipt signer is unavailable.");
+      return c.json(await sampleReceipt(options.receiptKey));
+    }),
+  );
+
+  app.post(
+    "/gate/watches",
+    handle(async (c) => {
+      limited(c, options.writes);
+      const owner = (await wallet(c)).toLowerCase();
+      const input = watchInput.parse(await c.req.json());
+      if (!options.watchChains?.includes(input.chainId) || options.maxWalletsPerAccount === 0)
+        throw new Refused(409, "Wallet monitoring is unavailable on that chain.");
+      const account = await store.createAccount(
+        {
+          id: randomUUID(),
+          owner,
+          name: `Wallet · ${input.address.slice(0, 8)}…${input.address.slice(-4)}`,
+          mode: "monitor",
+          freezeOnBreach: false,
+          maxPaymentCents: input.maxPaymentUsd,
+          maxDailyCents: input.maxDailyUsd,
+          wallet: {
+            id: input.requestId,
+            chainId: input.chainId,
+            address: input.address.toLowerCase(),
+          },
+        },
+        maxAccounts,
+      );
+      if ("refused" in account)
+        throw new Refused(
+          409,
+          account.refused === "watch-conflict"
+            ? "This watch request was already used with different settings."
+            : "You have reached the gate account limit.",
+        );
+      return c.json({ account: accountView(account) }, 201);
     }),
   );
 

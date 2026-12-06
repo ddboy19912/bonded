@@ -560,7 +560,7 @@ const logInput = z.strictObject({
     .min(1)
     .max(MAX_LOG_BATCH),
 });
-const walletInput = z.strictObject({
+export const walletInput = z.strictObject({
   chainId: z.number().int().positive(),
   address: z.string().refine((v) => isAddress(v, { strict: false })),
   label: text(80).optional(),

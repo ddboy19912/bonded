@@ -34,6 +34,7 @@ import {
   Stat,
   Unavailable,
   MoreLink,
+  LinkButton,
 } from "../components/ui";
 import { ago, short } from "../lib/format";
 import { gateApi, parseUsd, type GateAccount } from "../lib/gate";
@@ -376,9 +377,12 @@ export function Gate() {
     <Page
       eyebrow="Protect"
       title="Payment gate"
-      intro="Set the rules your agents' payments must follow."
+      intro="Monitor stablecoin transfers from a public wallet, or connect an agent to check payments before they go out."
       actions={
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+          <LinkButton to="/gate/watch" size="lg">
+            Watch an agent wallet in 30 seconds
+          </LinkButton>
           <a className="more-link" href={DOCS_GATE} target="_blank" rel="noreferrer">
             How to connect an agent <span aria-hidden>↗</span>
           </a>

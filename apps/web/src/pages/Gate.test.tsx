@@ -32,6 +32,7 @@ import {
 } from "../lib/gate";
 import { Gate } from "./Gate";
 import { GateAccount as AccountPage } from "./GateAccount";
+import { GateWatchStart } from "./GateWatchStart";
 import { GateVerify } from "./GateVerify";
 import { endsIn } from "../components/gate/budgets";
 
@@ -171,6 +172,7 @@ function show(at = "/gate") {
       <QueryClientProvider client={client}>
         <Routes>
           <Route path="/gate" element={<Gate />} />
+          <Route path="/gate/watch" element={<GateWatchStart />} />
           <Route path="/gate/:accountId" element={<AccountPage />} />
         </Routes>
       </QueryClientProvider>
@@ -321,6 +323,34 @@ describe("the payment gate's rules page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(screen.getByRole("button", { name: /Sign in with your wallet/ })).toBeTruthy();
     expect(gateApi.accounts).not.toHaveBeenCalled();
+  });
+
+  it("validates a watch and keeps its draft across sign-in", async () => {
+    const save = vi.spyOn(gateApi, "startWatch").mockResolvedValue({ account });
+    vi.spyOn(gateApi, "watchChains").mockResolvedValue({
+      items: [{ chainId: 8453, name: "Base", tokens: ["USDC"] }],
+    });
+    show("/gate/watch");
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(screen.getByText(/42-character/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Public wallet address"), { target: { value: WALLET } });
+    expect(screen.getByRole("button", { name: "Sign in to save watch" })).toBeTruthy();
+    expect(save).not.toHaveBeenCalled();
+    signedIn();
+    fireEvent.click(await screen.findByRole("button", { name: "Start watching" }));
+    expect(await screen.findByText("Watching for new transfers")).toBeTruthy();
+    expect(save).toHaveBeenCalledWith(
+      "sess",
+      expect.objectContaining({
+        address: WALLET,
+        chainId: 8453,
+        maxPaymentUsd: 500,
+        maxDailyUsd: 2000,
+      }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Set up Slack or email alerts" }).getAttribute("href"),
+    ).toBe(`/gate/${ACCOUNT_ID}?tab=alerts`);
   });
 
   it("links to the setup guide and the public receipt check, even with no wallet", () => {
@@ -1327,6 +1357,19 @@ describe("checking a receipt without signing in", () => {
     expect(screen.getByText("the account is not in the vendor master")).toBeTruthy();
     expect(gateApi.proof).not.toHaveBeenCalled();
     expect(gateApi.accounts).not.toHaveBeenCalled();
+  });
+
+  it("runs the signed sample through every verification step in one click", async () => {
+    vi.spyOn(gateApi, "sampleReceipt").mockResolvedValue({
+      receipt: blocked.receipt,
+      input: blocked.input,
+      proof: proofs[blocked.id]!,
+    });
+    showVerify();
+    fireEvent.click(screen.getByRole("button", { name: "Try a sample receipt" }));
+    const panel = await screen.findByLabelText("Verification");
+    expect(within(panel).getAllByText("Passed")).toHaveLength(4);
+    expect(within(panel).getByText(/stored off chain/)).toBeTruthy();
   });
 
   it("checks an agent's check answer, which has no log proof", async () => {

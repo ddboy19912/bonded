@@ -340,7 +340,7 @@ export class GateStore {
   // Accounts and their mandates.
 
   /**
-   * Create an account with its first mandate version and its first API key, unless the owner
+   * Create an account with its first mandate and either an API key or a watched wallet, unless the owner
    * already has `maxPerOwner` accounts.
    */
   async createAccount(
@@ -352,13 +352,37 @@ export class GateStore {
       maxPaymentCents: number;
       maxDailyCents: number;
       freezeOnBreach: boolean;
-      key: { id: string; hash: string; prefix: string; label: string };
-    },
+    } & (
+      | { key: { id: string; hash: string; prefix: string; label: string } }
+      | { wallet: { id: string; chainId: number; address: string } }
+    ),
     maxPerOwner: number,
-  ): Promise<GateAccountRecord | { refused: "too-many" }> {
+  ): Promise<GateAccountRecord | { refused: "too-many" | "watch-conflict" }> {
     const owner = a.owner.toLowerCase();
     return this.db.transaction(async (c) => {
       await c.query("SELECT pg_advisory_xact_lock(7024, hashtext($1))", [owner]);
+      // Retrying a submitted watch must not consume another account slot.
+      if ("wallet" in a) {
+        await c.query("SELECT pg_advisory_xact_lock(7025, hashtext($1))", [a.wallet.id]);
+        const existing = await c.query(
+          `SELECT a.*, w.chain_id, w.address FROM gate_accounts a
+           JOIN gate_watch_wallets w ON w.account_id=a.id WHERE w.id=$1`,
+          [a.wallet.id],
+        );
+        const row = existing.rows[0];
+        if (row) {
+          const prior = account(row);
+          if (
+            prior.owner === owner &&
+            row.chain_id === a.wallet.chainId &&
+            row.address === a.wallet.address &&
+            prior.maxPaymentCents === a.maxPaymentCents &&
+            prior.maxDailyCents === a.maxDailyCents
+          )
+            return prior;
+          return { refused: "watch-conflict" as const };
+        }
+      }
       const n = (
         await c.query("SELECT count(*)::int AS n FROM gate_accounts WHERE owner=$1", [owner])
       ).rows[0].n as number;
@@ -368,22 +392,40 @@ export class GateStore {
         maxPaymentCents: a.maxPaymentCents,
         maxDailyCents: a.maxDailyCents,
         freezeOnBreach: a.freezeOnBreach,
+        ...("wallet" in a ? { invoiceMatching: false as const } : {}),
         vendors: [],
       };
       const hash = this.hashMandate(mandate);
       await c.query(
         `INSERT INTO gate_accounts(id,owner,name,mode,max_payment_cents,max_daily_cents,
-           freeze_on_breach,mandate_version,mandate_hash) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8)`,
-        [a.id, owner, a.name, a.mode, a.maxPaymentCents, a.maxDailyCents, a.freezeOnBreach, hash],
+           freeze_on_breach,mandate_version,mandate_hash,invoice_matching) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9)`,
+        [
+          a.id,
+          owner,
+          a.name,
+          a.mode,
+          a.maxPaymentCents,
+          a.maxDailyCents,
+          a.freezeOnBreach,
+          hash,
+          !("wallet" in a),
+        ],
       );
       await c.query(
         "INSERT INTO gate_mandates(account_id,version,mandate,hash,created_by) VALUES($1,1,$2,$3,$4)",
         [a.id, JSON.stringify(mandate), hash, owner],
       );
-      await c.query(
-        "INSERT INTO gate_api_keys(id,account_id,key_hash,prefix,label) VALUES($1,$2,$3,$4,$5)",
-        [a.key.id, a.id, a.key.hash, a.key.prefix, a.key.label],
-      );
+      if ("wallet" in a) {
+        await c.query(
+          "INSERT INTO gate_watch_wallets(id,account_id,chain_id,address,label) VALUES($1,$2,$3,$4,'')",
+          [a.wallet.id, a.id, a.wallet.chainId, a.wallet.address],
+        );
+      } else {
+        await c.query(
+          "INSERT INTO gate_api_keys(id,account_id,key_hash,prefix,label) VALUES($1,$2,$3,$4,$5)",
+          [a.key.id, a.id, a.key.hash, a.key.prefix, a.key.label],
+        );
+      }
       return (await this.account(a.id, c))!;
     });
   }

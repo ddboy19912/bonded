@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { AppLink } from "../components/app-link";
+import { TEST_AGENT } from "../lib/routes";
 import { Token } from "../components/token";
 import { Reveal, useSectionStory } from "../lib/reveal";
 import { AttackDemo } from "./LandingDemo";
@@ -17,6 +19,11 @@ export function Landing() {
       <WorksWith />
       <Manifesto />
       <AttackDemo />
+      <div className="mx-auto w-fit">
+        <AppLink to={TEST_AGENT} className="l-btn l-btn-s">
+          Try the sample agent →
+        </AppLink>
+      </div>
       <BringYourAgent />
       <LandingGate />
       <LandingIndex />

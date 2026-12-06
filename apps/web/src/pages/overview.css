@@ -231,7 +231,7 @@
 .ov-path:focus-visible::before {
   transform: none;
 }
-/* The first way in is the main one: a blue rule along its top, and a blue fill. */
+/* The primary actions share a blue rule and hover fill. */
 .ov-path[data-main="true"]::after {
   content: "";
   position: absolute;

@@ -9,7 +9,7 @@ import {
   type SharedReceipt,
   type Verification,
 } from "../lib/gate";
-import { Button, Page, Section } from "../components/ui";
+import { Button, ErrorText, Page, Section } from "../components/ui";
 import { RESULT } from "../components/gate/activity";
 import { VerificationList, useChainRoot } from "../components/gate/verification";
 
@@ -30,18 +30,22 @@ export function GateVerify() {
   const [checked, setChecked] = useState<{ shared: SharedReceipt; result: Verification }>();
   const [invalid, setInvalid] = useState(false);
   const [running, setRunning] = useState(false);
-  const run = async () => {
-    const shared = parseSharedReceipt(text.trim());
-    setInvalid(!shared);
-    setChecked(undefined);
-    if (!shared) return;
+  const [error, setError] = useState<unknown>(null);
+  const run = async (sample = false) => {
+    setError(null);
     setRunning(true);
+    setChecked(undefined);
+    setInvalid(false);
     try {
+      const shared = sample ? await gateApi.sampleReceipt() : parseSharedReceipt(text.trim());
+      setInvalid(!shared);
+      if (!shared) return;
+      if (sample) setText(JSON.stringify(shared, null, 2));
       const { proof } = shared;
       const result = await verifyDecision(decisionFromReceipt(shared), {
         receiptKey: gateApi.receiptKey,
         proof: () => (proof ? Promise.resolve(proof) : Promise.reject(new Error("no proof"))),
-        ...(chainRoot ? { chainRoot } : {}),
+        ...(!sample && chainRoot ? { chainRoot } : {}),
       });
       if (!proof)
         result.log = {
@@ -49,7 +53,11 @@ export function GateVerify() {
           detail:
             "No log proof pasted. The account's owner can copy the receipt with its proof once the day has ended (UTC).",
         };
+      if (sample && result.log.ok)
+        result.log.detail = "Included in the sample log. This example root is stored off chain.";
       setChecked({ shared, result });
+    } catch (e) {
+      setError(e);
     } finally {
       setRunning(false);
     }
@@ -59,8 +67,15 @@ export function GateVerify() {
       title="Check a receipt"
       eyebrow="Payment gate"
       back={{ to: "/gate", label: "Payment gate" }}
+      actions={
+        <Button size="lg" loading={running} onClick={() => void run(true)}>
+          Try a sample receipt
+        </Button>
+      }
       intro="Every payment gate decision comes with a signed receipt. Paste one to check it here, in your browser. No sign-in."
     >
+      <ErrorText error={error} />
+      {checked && <Checked shared={checked.shared} result={checked.result} />}
       <Section title="Paste a receipt">
         <form
           className="flex max-w-3xl flex-col gap-5"
@@ -76,7 +91,13 @@ export function GateVerify() {
             <textarea
               id="gate-receipt"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              disabled={running}
+              onChange={(e) => {
+                setText(e.target.value);
+                setChecked(undefined);
+                setInvalid(false);
+                setError(null);
+              }}
               placeholder='{"receipt": {...}, "input": {...}}'
               spellCheck={false}
               aria-invalid={invalid}
@@ -99,7 +120,6 @@ export function GateVerify() {
           </div>
         </form>
       </Section>
-      {checked && <Checked shared={checked.shared} result={checked.result} />}
     </Page>
   );
 }
