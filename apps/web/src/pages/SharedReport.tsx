@@ -65,7 +65,7 @@ export function SharedReport() {
         <div>
           <p className="text-xl font-medium tracking-[-0.03em]">Keep a copy</p>
           <p className="mt-1 text-muted">
-            Copy an anonymous summary card for X or LinkedIn, or save the full report as a PDF.
+            Copy the anonymous summary image or save the full report as a PDF.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

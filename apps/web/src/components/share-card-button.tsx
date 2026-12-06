@@ -7,7 +7,7 @@ type CopyState = "idle" | "busy" | "copied" | "downloaded" | "failed";
 
 /**
  * Exports a clean 2x PNG benchmark/report card (with `app.bondedhq.xyz/index` in the corner)
- * straight to the clipboard for X or LinkedIn, with an automatic PNG download fallback and a
+ * straight to the clipboard, with an automatic PNG download fallback and a
  * companion download button.
  */
 export function CopyShareCardButton({
@@ -48,7 +48,7 @@ export function CopyShareCardButton({
           ? "PNG saved"
           : state === "failed"
             ? "Could not export"
-            : "Copy image for X / LinkedIn";
+            : "Copy image";
 
   const iconSize = size === "sm" ? "size-3.5" : "size-4";
   const downloadBox = size === "sm" ? "size-8" : "size-9";

@@ -53,7 +53,7 @@ describe("a shared report", () => {
     expect(screen.queryByRole("button", { name: "Make it official" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rate again" })).toBeNull();
     expect(screen.getByRole("link", { name: "Test your own agent, free" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy image for X / LinkedIn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeTruthy();
     expect(document.title).toBe("Shared report · Bonded");
     // Unlisted: search engines are asked not to index it, only while it's shown.
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(

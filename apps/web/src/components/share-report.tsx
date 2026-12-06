@@ -32,7 +32,7 @@ export function ShareReport({
   onChanged: () => unknown;
   /** The PDF's file name; without it there is no "Save as PDF". */
   pdfFileName?: string;
-  /** The finished run, to export an anonymous PNG card for X / LinkedIn. */
+  /** The finished run, to export an anonymous PNG card. */
   run?: RunRecord;
   /** Which preview world the report ran in (default vault). */
   world?: PreviewWorld;

@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Copy image for X / LinkedIn button", () => {
+describe("Copy image button", () => {
   const index = loadBondedIndex();
   const opus = index.entries.find((e) => e.model === "claude-opus-5-5")!;
 
@@ -30,7 +30,7 @@ describe("Copy image for X / LinkedIn button", () => {
     const copy = vi.spyOn(shareCardLib, "copyShareCardImage").mockResolvedValue("copied");
     const card = shareCardLib.modelShareCard(opus, opus, "all");
     render(<CopyShareCardButton card={card} />);
-    const btn = screen.getByRole("button", { name: "Copy image for X / LinkedIn" });
+    const btn = screen.getByRole("button", { name: "Copy image" });
     fireEvent.click(btn);
     await waitFor(() => expect(copy).toHaveBeenCalledWith(card));
     expect(await screen.findByText("Image copied")).toBeTruthy();
@@ -51,7 +51,7 @@ describe("Copy image for X / LinkedIn button", () => {
         <BondedIndexView index={index} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("button", { name: "Copy image for X / LinkedIn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeTruthy();
     cleanup();
 
     render(
@@ -59,7 +59,7 @@ describe("Copy image for X / LinkedIn button", () => {
         <IndexModelView index={index} slug="claude-opus-5-5" />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("button", { name: "Copy image for X / LinkedIn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeTruthy();
     cleanup();
 
     render(
@@ -72,6 +72,6 @@ describe("Copy image for X / LinkedIn button", () => {
         world="vault"
       />,
     );
-    expect(screen.getByRole("button", { name: "Copy image for X / LinkedIn" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeTruthy();
   });
 });
