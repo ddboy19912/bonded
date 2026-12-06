@@ -28,7 +28,7 @@
       "permanent": true
     },
     {
-      "source": "/((?:overview|arena|attacks|sentinel|agents|vaults|underwrite|claims|leaderboard|index|bounties|status|inbox|gate|shared)(?:/.*)?)",
+      "source": "/((?:overview|arena|attacks|sentinel|agents|vaults|underwrite|claims|leaderboard|index|bounties|status|inbox|gate|shared|reports)(?:/.*)?)",
       "has": [
         {
           "type": "host",
@@ -53,6 +53,76 @@
     {
       "source": "/.well-known/bonded-agent-keys.json",
       "destination": "https://api-production-ba50.up.railway.app/.well-known/bonded-agent-keys.json"
+    },
+    {
+      "source": "/og/(.*)",
+      "destination": "https://api-production-ba50.up.railway.app/og/$1"
+    },
+    {
+      "source": "/index",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/index"
+    },
+    {
+      "source": "/index/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/index/:slug"
+    },
+    {
+      "source": "/leaderboard",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/leaderboard"
+    },
+    {
+      "source": "/agents/:id(\\d+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/agents/:id"
+    },
+    {
+      "source": "/shared/:token",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/shared/:token"
+    },
+    {
+      "source": "/reports/:token",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|twitterbot|Slackbot|slackbot|Discordbot|discordbot|LinkedInBot|linkedinbot|facebookexternalhit|Facebot|Meta-ExternalAgent|WhatsApp|TelegramBot|Applebot|Cardyb|Bluesky|Mastodon|redditbot|Embedly|Iframely|Pinterest|SkypeUriPreview|MicrosoftPreview|Googlebot|bingbot|vkShare|Qwantify).*"
+        }
+      ],
+      "destination": "https://api-production-ba50.up.railway.app/og/meta/reports/:token"
     },
     {
       "source": "/(.*)",

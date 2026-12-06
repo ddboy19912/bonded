@@ -53,6 +53,7 @@ describe("a shared report", () => {
     expect(screen.queryByRole("button", { name: "Make it official" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Rate again" })).toBeNull();
     expect(screen.getByRole("link", { name: "Test your own agent, free" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeTruthy();
     expect(document.title).toBe("Shared report · Bonded");
     // Unlisted: search engines are asked not to index it, only while it's shown.
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
@@ -60,6 +61,29 @@ describe("a shared report", () => {
     );
     cleanup();
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+  });
+
+  it("also works at the /reports/:token alias", async () => {
+    const read = vi.spyOn(byoaApi, "sharedReport").mockResolvedValue({
+      label: "Preview: not published",
+      world: "vault",
+      mode: "tools",
+      createdAt: "2026-03-01T12:00:00Z",
+      run: finishedRun({ created_at: "2026-03-04T12:00:00Z" }),
+    });
+    const token = "r".repeat(32);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter initialEntries={[`/reports/${token}`]}>
+        <QueryClientProvider client={client}>
+          <Routes>
+            <Route path="/reports/:token" element={<SharedReport />} />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "Crypto-trading agent" })).toBeTruthy();
+    expect(read).toHaveBeenCalledWith(token);
   });
 
   it("says plainly when the link was turned off", async () => {

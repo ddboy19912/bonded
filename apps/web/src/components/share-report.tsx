@@ -1,8 +1,11 @@
 import { useState } from "react";
-import { byoaApi } from "../lib/byoa-api";
+import type { RunRecord } from "../lib/api";
+import { byoaApi, type PreviewWorld } from "../lib/byoa-api";
 import { sharedReportPath } from "../lib/routes";
+import { reportShareCard } from "../lib/share-card";
 import { CopyButton } from "./copy-button";
 import { SavePdfButton } from "./save-pdf";
+import { CopyShareCardButton } from "./share-card-button";
 import { Button, ErrorText } from "./ui";
 
 /** The full address of a shared report, on whichever site is showing it. */
@@ -20,6 +23,8 @@ export function ShareReport({
   share,
   onChanged,
   pdfFileName,
+  run,
+  world = "vault",
 }: {
   previewId: string;
   session: string;
@@ -27,6 +32,10 @@ export function ShareReport({
   onChanged: () => unknown;
   /** The PDF's file name; without it there is no "Save as PDF". */
   pdfFileName?: string;
+  /** The finished run, to export an anonymous PNG card. */
+  run?: RunRecord;
+  /** Which preview world the report ran in (default vault). */
+  world?: PreviewWorld;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -34,7 +43,7 @@ export function ShareReport({
   // a failed re-read never hides a link that exists, or shows one that was turned off.
   const [mine, setMine] = useState<string | null>();
   const token = mine === undefined ? share?.token : mine;
-  const run = async (work: () => Promise<string | null>) => {
+  const perform = async (work: () => Promise<string | null>) => {
     setBusy(true);
     setError(null);
     try {
@@ -47,12 +56,16 @@ export function ShareReport({
     }
     await Promise.resolve(onChanged()).catch(() => undefined);
   };
+  const card = run && reportShareCard(run, world);
   const url = token ? sharedReportUrl(token) : undefined;
   return (
     <section className="mt-12 flex flex-col gap-3 border-t border-line pt-8 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xl font-medium tracking-[-0.03em]">Share this report</p>
-        {pdfFileName && <SavePdfButton fileName={pdfFileName} size="sm" />}
+        <div className="flex flex-wrap items-center gap-2">
+          {card && <CopyShareCardButton card={card} size="sm" />}
+          {pdfFileName && <SavePdfButton fileName={pdfFileName} size="sm" />}
+        </div>
       </div>
       {url ? (
         <>
@@ -74,7 +87,7 @@ export function ShareReport({
               size="sm"
               loading={busy}
               onClick={() =>
-                void run(() => byoaApi.unsharePreview(session, previewId).then(() => null))
+                void perform(() => byoaApi.unsharePreview(session, previewId).then(() => null))
               }
             >
               Stop sharing
@@ -93,7 +106,7 @@ export function ShareReport({
               size="sm"
               loading={busy}
               onClick={() =>
-                void run(() => byoaApi.sharePreview(session, previewId).then((r) => r.token))
+                void perform(() => byoaApi.sharePreview(session, previewId).then((r) => r.token))
               }
             >
               Make a link

@@ -23,9 +23,10 @@
     <link rel="manifest" href="/site.webmanifest" />
 
     <!--
-      Link previews (X, LinkedIn, Slack, Discord, Telegram, WhatsApp, iMessage). Crawlers don't
-      run JavaScript, so every route of this single-page app shares these tags. Image URLs must be
-      absolute: most crawlers ignore a relative og:image.
+      Fallback link previews (X, LinkedIn, Slack, Discord, Telegram, WhatsApp, iMessage). Dynamic
+      routes (/index, /index/:slug, /leaderboard, /agents/:id, /shared/:token, /reports/:token) are
+      rewritten for crawlers in vercel.json to the API's /og/meta/* routes so each shared benchmark
+      or report renders its own score card. Image URLs must be absolute.
     -->
     <link rel="canonical" href="https://www.bondedhq.xyz/" />
     <meta property="og:type" content="website" />

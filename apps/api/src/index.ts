@@ -62,6 +62,7 @@ import { launchRoutes } from "./launch.js";
 import { statusRoutes } from "./service-status.js";
 import { cardHookPath, gateOpen, gateRoutes, type GateOptions } from "./gate.js";
 import { dataApiRoutes, dataOpen, type DataApiOptions } from "./data-keys.js";
+import { ogRoutes } from "./og.js";
 export { issueQuote } from "./quotes.js";
 /** A decimal id, in canonical form: "01" and "1" are the same agent, so they must be the same key. */
 const uint = z
@@ -120,6 +121,10 @@ export function createApi(options: {
   webOrigins?: readonly string[];
   /** The published leaderboard (default: config/leaderboard.json). */
   leaderboardFile?: string;
+  /** The published Bonded Index (default: config/bonded-index.json). */
+  indexFile?: string;
+  /** Public app origin for OG meta tags (default: https://app.bondedhq.xyz). */
+  ogOrigin?: string;
   /** Limits on the public bounty reveal (default: 10 per client and 120 in all per 10 minutes). */
   revealLimit?: ConstructorParameters<typeof RateLimiter>[0];
   /** How long a leaderboard response is reused before the chain is read again. */
@@ -759,6 +764,13 @@ export function createApi(options: {
   });
   observedRatesRoute(app, { db, chainId: chain.deployment.chainId });
   libraryRoutes(app, { db, chainId: chain.deployment.chainId });
+  ogRoutes(app, {
+    db,
+    chain,
+    ...(options.indexFile ? { indexFile: options.indexFile } : {}),
+    ...(options.leaderboardFile ? { leaderboardFile: options.leaderboardFile } : {}),
+    ...(options.ogOrigin ? { appOrigin: options.ogOrigin } : {}),
+  });
   sentinelRoutes(app, {
     db,
     chain,

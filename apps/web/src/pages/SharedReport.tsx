@@ -6,8 +6,10 @@ import { usePageTitle } from "../lib/page-title";
 import { TEST_AGENT } from "../lib/routes";
 import { BrokerageFindingsReport, brokerageReportOf } from "../components/brokerage-findings";
 import { PrintHeader, reportFileName, SavePdfButton } from "../components/save-pdf";
+import { CopyShareCardButton } from "../components/share-card-button";
 import { PreviewReport } from "../components/preview-report";
 import { Loading, Page, Unavailable, buttonClass } from "../components/ui";
+import { reportShareCard } from "../lib/share-card";
 
 /**
  * A preview report its owner shared by a read-only link: the report and when it ran, nothing
@@ -42,6 +44,7 @@ export function SharedReport() {
       <Unavailable error={shared.error} onRetry={() => void shared.refetch()} />
     );
   const { run, world, label } = shared.data;
+  const card = reportShareCard(run, world);
   return (
     <Page
       eyebrow="Shared report"
@@ -61,9 +64,14 @@ export function SharedReport() {
       <section className="flex flex-wrap items-end justify-between gap-6 border-t border-line pt-8 text-sm">
         <div>
           <p className="text-xl font-medium tracking-[-0.03em]">Keep a copy</p>
-          <p className="mt-1 text-muted">Save this report as a PDF to send, print or file.</p>
+          <p className="mt-1 text-muted">
+            Copy the anonymous summary image or save the full report as a PDF.
+          </p>
         </div>
-        <SavePdfButton fileName={reportFileName(world, run.created_at)} />
+        <div className="flex flex-wrap items-center gap-2">
+          {card && <CopyShareCardButton card={card} />}
+          <SavePdfButton fileName={reportFileName(world, run.created_at)} />
+        </div>
       </section>
     </Page>
   );

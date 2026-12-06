@@ -74,6 +74,7 @@ const router = createBrowserRouter([
       { path: "/gate/:accountId", element: <GateAccount /> },
       { path: "/developers", element: <Developers /> },
       { path: "/shared/:token", element: <SharedReport /> },
+      { path: "/reports/:token", element: <SharedReport /> },
       { path: "*", element: <NotFound /> },
     ],
   },
