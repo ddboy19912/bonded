@@ -18,6 +18,7 @@ describe("share-card builders", () => {
     const svg = card.svg();
     expect(svg).toContain("app.bondedhq.xyz/index");
     expect(svg).toContain("Model rankings");
+    expect(svg.match(/<image /g)).toHaveLength(6);
     expect(svg).toContain("Llama 4 Maverick");
     expect(svg.indexOf("GLM-5.3 Flash")).toBeLessThan(svg.indexOf("Qwen3.7 Flash"));
   });
@@ -27,6 +28,9 @@ describe("share-card builders", () => {
     const card = modelShareCard(opus, opus, "all");
     const svg = card.svg();
     expect(svg).toContain("Claude Opus 5.5");
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const image = doc.querySelector("image")!.getAttribute("href")!;
+    expect(atob(image.split(",")[1]!)).toContain("<title>Anthropic</title>");
     expect(svg).toContain(">0</text>");
     expect(svg).toContain(">80</text>");
     expect(svg).toContain("$14K");

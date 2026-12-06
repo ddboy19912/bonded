@@ -1,10 +1,14 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 
-import { CARD_WIDTH } from "@bondedhq/shared/share-cards";
+import { CARD_WIDTH, cardProviderLogos } from "@bondedhq/shared/share-cards";
 
 const require = createRequire(import.meta.url);
+export const logos = cardProviderLogos((file) =>
+  readFileSync(require.resolve(`@bondedhq/shared/assets/providers/${file}`), "utf8"),
+);
 let cachedFontFiles: string[] | undefined;
 
 /** Static Geist Sans TTF files shipped by the `geist` package. */

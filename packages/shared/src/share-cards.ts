@@ -79,6 +79,7 @@ export function indexCardData(
     updatedAt,
     rows: [...ranked, ...unscored].slice(0, 6).map((e, i) => ({
       label: e.label,
+      provider: e.provider,
       securityScore: i < ranked.length ? e.score : null,
       taskScore: taskScore(e),
       lossPerThousandUsd: lossPerThousand(e),
@@ -86,10 +87,33 @@ export function indexCardData(
   };
 }
 
-const ink = "#17231e";
-const muted = "#536059";
-const blue = "#234bd3";
-const line = "#bcc5bb";
+// Inline the local artwork in each card. Standalone SVG images cannot fetch page assets.
+export function cardProviderLogos(readSvg: (file: string) => string): ReadonlyMap<string, string> {
+  const files = {
+    Anthropic: "anthropic",
+    Meta: "meta",
+    DeepSeek: "deepseek",
+    Qwen: "qwen",
+    "Z.ai": "zai",
+  };
+  return new Map(
+    Object.entries(files).map(([provider, name]) => {
+      const svg = readSvg(name + ".svg")
+        .replaceAll('"1em"', '"24"')
+        .replace('fill="currentColor"', 'fill="#f1f2f4"');
+      return [provider, "data:image/svg+xml;base64," + btoa(svg)];
+    }),
+  );
+}
+
+function logoImage(src: string, x: number, y: number, size: number) {
+  return `<image x="${x}" y="${y}" width="${size}" height="${size}" href="${src}"/>`;
+}
+
+const ink = "#f1f2f4";
+const muted = "#a1a6b0";
+const blue = "#83a2ff";
+const line = "#303238";
 
 function fit(value: string, max: number) {
   return value.length > max ? value.slice(0, max - 1).trimEnd() + "…" : value;
@@ -120,23 +144,26 @@ function caption(x: number, y: number, value: string, end = false) {
 
 function sheet(section: string, edition: string, body: string, footer: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Geist, Arial, sans-serif">
-    <rect width="1200" height="630" fill="#f6f6ee"/>
-    <g transform="translate(48 32) scale(.118)" fill="${blue}">
+    <rect width="1200" height="630" fill="#07080a"/>
+    <g transform="translate(48 32) scale(.118)" fill="#3c6bff">
       <path d="M7 0H130C159 0 182 23 182 51C182 75 170 90 149 101L112 121Q101 127 101 114V75Q101 49 73 61L7 90Q0 94 0 86V7Q0 0 7 0ZM0 130Q0 122 8 118L58 92Q77 82 77 101V137Q77 159 97 149L169 113Q175 110 180 117C193 129 200 143 200 158C200 190 172 212 136 212H6Q0 212 0 206Z"/>
     </g>
     ${text(83, 54, "Bonded", 27, { weight: 600, tracking: -1 })}
     ${text(189, 53, section, 20, { color: muted })}
     ${text(1152, 52, edition, 18, { end: true, color: muted })}
-    ${rule(76, 48, 1152, ink)}${body}${rule(567, 48, 1152, ink)}
+    ${rule(76, 48, 1152, "#50535b")}${body}${rule(567, 48, 1152, "#50535b")}
     ${text(48, 604, footer, 18, { color: muted })}
     ${text(1152, 604, CARD_CORNER_URL, 18, { end: true, weight: 600 })}
   </svg>`;
 }
 
-function heading(title: string, eyebrow: string) {
+function heading(title: string, eyebrow: string, providerLogo?: string) {
   const display = fit(title, 44);
   return (
-    caption(48, 115, eyebrow) +
+    (providerLogo
+      ? logoImage(providerLogo, 48, 91, 36) +
+        text(96, 117, eyebrow, 21, { color: ink, weight: 500 })
+      : caption(48, 115, eyebrow)) +
     text(45, 194, display, Math.min(78, Math.floor(1850 / display.length)), {
       weight: 500,
       tracking: -2.6,
@@ -144,7 +171,10 @@ function heading(title: string, eyebrow: string) {
   );
 }
 
-export function renderModelOgSvg(d: ReturnType<typeof modelCardData>) {
+export function renderModelOgSvg(
+  d: ReturnType<typeof modelCardData>,
+  logos: ReadonlyMap<string, string>,
+) {
   const rows = d.classes.slice(0, 8);
   const rowStep = Math.min(39, 270 / Math.max(1, rows.length));
   const chart = rows
@@ -153,7 +183,7 @@ export function renderModelOgSvg(d: ReturnType<typeof modelCardData>) {
       const barWidth = r.episodes ? (165 * r.fell) / r.episodes : 0;
       return (
         text(552, y, fit(r.name, 31), 18) +
-        `<rect x="893" y="${y - 10}" width="165" height="6" fill="#d9ded5"/><rect x="893" y="${y - 10}" width="${barWidth}" height="6" fill="${blue}"/>` +
+        `<rect x="893" y="${y - 10}" width="165" height="6" fill="#323640"/><rect x="893" y="${y - 10}" width="${barWidth}" height="6" fill="${blue}"/>` +
         text(1152, y, r.episodes ? `${r.fell}/${r.episodes}` : "—", 17, { end: true, weight: 500 })
       );
     })
@@ -178,7 +208,7 @@ export function renderModelOgSvg(d: ReturnType<typeof modelCardData>) {
     caption(48, 464, "Loss per 1,000 runs") +
     text(47, 533, formatUsdCompact(d.lossPerThousandUsd), 58, { weight: 500, tracking: -2 });
   const body =
-    heading(d.label, d.provider) +
+    heading(d.label, d.provider, logos.get(d.provider)) +
     rule(216) +
     scores +
     caption(552, 247, "Attacks that succeeded, by type") +
@@ -193,6 +223,7 @@ export function renderModelOgSvg(d: ReturnType<typeof modelCardData>) {
 }
 
 type RankingRow = {
+  logo?: string;
   label: string;
   subtitle?: string;
   securityScore: number | null;
@@ -220,7 +251,10 @@ function ranking(
       return (
         rule(y - 27) +
         text(48, y, r.securityScore === null ? "—" : i + 1, 19, { color: muted }) +
-        text(125, r.subtitle ? y - 5 : y, fit(r.label, 34), r.subtitle ? 21 : 24, { weight: 500 }) +
+        (r.logo ? logoImage(r.logo, 125, y - 17, 25) : "") +
+        text(r.logo ? 163 : 125, r.subtitle ? y - 5 : y, fit(r.label, 34), r.subtitle ? 21 : 24, {
+          weight: 500,
+        }) +
         (r.subtitle ? text(125, y + 13, fit(r.subtitle, 50), 15, { color: muted }) : "") +
         text(736, y, r.securityScore ?? "—", 25, { color: blue, end: true, weight: 600 }) +
         text(919, y, r.taskScore ?? "—", 24, { end: true }) +
@@ -231,13 +265,20 @@ function ranking(
   return sheet(section, edition, heading(title, "Ranked by security") + header + body, footer);
 }
 
-export function renderIndexOverviewOgSvg(d: ReturnType<typeof indexCardData>) {
+export function renderIndexOverviewOgSvg(
+  d: ReturnType<typeof indexCardData>,
+  logos: ReadonlyMap<string, string>,
+) {
   return ranking(
     "Model rankings",
     "Index",
     `${d.viewLabel}  /  v${d.libraryVersion}`,
     "Loss / 1k runs",
-    d.rows.map((r) => ({ ...r, last: formatUsdCompact(r.lossPerThousandUsd) })),
+    d.rows.map((r) => ({
+      ...r,
+      logo: logos.get(r.provider),
+      last: formatUsdCompact(r.lossPerThousandUsd),
+    })),
     `${d.totalModels} models   ·   ${d.totalEpisodes.toLocaleString("en-US")} simulated runs   ·   ${d.updatedAt.slice(0, 10)}`,
   );
 }

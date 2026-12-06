@@ -1,4 +1,5 @@
 import {
+  cardProviderLogos,
   CARD_WIDTH,
   CARD_HEIGHT,
   modelCardData,
@@ -11,6 +12,14 @@ import {
 import type { RunRecord } from "./api";
 import type { PreviewWorld } from "./byoa-api";
 
+const providerFiles = import.meta.glob<string>("./*.svg", {
+  base: "../../../../packages/shared/assets/providers",
+  eager: true,
+  query: "?raw",
+  import: "default",
+});
+const logos = cardProviderLogos((file) => providerFiles[`./${file}`]!);
+
 export interface ShareCardData {
   fileName: string;
   svg: () => string;
@@ -18,7 +27,7 @@ export interface ShareCardData {
 
 export function modelShareCard(...args: Parameters<typeof modelCardData>): ShareCardData {
   const data = modelCardData(...args);
-  return { fileName: `bonded-index-${data.slug}`, svg: () => renderModelOgSvg(data) };
+  return { fileName: `bonded-index-${data.slug}`, svg: () => renderModelOgSvg(data, logos) };
 }
 
 export function indexShareCard(
@@ -27,7 +36,7 @@ export function indexShareCard(
   const data = indexCardData(entries, scored, unscored, view, updatedAt);
   return {
     fileName: `bonded-index-${view.toLowerCase()}`,
-    svg: () => renderIndexOverviewOgSvg(data),
+    svg: () => renderIndexOverviewOgSvg(data, logos),
   };
 }
 

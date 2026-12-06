@@ -35,7 +35,7 @@ import {
   scoreUnder,
   versionOf,
 } from "@bondedhq/shared/index-views";
-import { svgToPng } from "./og-cards.js";
+import { svgToPng, logos } from "./og-cards.js";
 
 const APP_ORIGIN = "https://app.bondedhq.xyz";
 const FALLBACK_OG_IMAGE = "https://www.bondedhq.xyz/brand/og.jpg";
@@ -292,7 +292,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     const index = loadIndex();
     const overview = buildIndexOverview(index, c.req.query("view"));
     const png = cachedPng(`index:${overview.view}:${index.updatedAt}`, 600_000, () =>
-      renderIndexOverviewOgSvg(overview.data),
+      renderIndexOverviewOgSvg(overview.data, logos),
     );
     return pngResponse(png, "public, max-age=300, stale-while-revalidate=3600");
   });
@@ -304,7 +304,7 @@ export function ogRoutes(app: Hono, options: OgRouteOptions) {
     if (!model) return c.json({ error: "model not found" }, 404);
     const { view, data } = model;
     const png = cachedPng(`model:${slug}:${view}:${index.updatedAt}`, 600_000, () =>
-      renderModelOgSvg(data),
+      renderModelOgSvg(data, logos),
     );
     return pngResponse(png, "public, max-age=300, stale-while-revalidate=3600");
   });

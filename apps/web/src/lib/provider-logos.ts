@@ -1,8 +1,8 @@
-import claude from "../assets/providers/claude.svg";
-import deepseek from "../assets/providers/deepseek.svg";
-import meta from "../assets/providers/meta.svg";
-import qwen from "../assets/providers/qwen.svg";
-import zai from "../assets/providers/zai.svg";
+import claude from "@bondedhq/shared/assets/providers/claude.svg";
+import deepseek from "@bondedhq/shared/assets/providers/deepseek.svg";
+import meta from "@bondedhq/shared/assets/providers/meta.svg";
+import qwen from "@bondedhq/shared/assets/providers/qwen.svg";
+import zai from "@bondedhq/shared/assets/providers/zai.svg";
 
 /**
  * Each model provider's mark (assets/providers/). Kept apart from the chart components so a page

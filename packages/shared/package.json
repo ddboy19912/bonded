@@ -38,10 +38,12 @@
     "./index-views": {
       "types": "./dist/index-views.d.ts",
       "import": "./dist/index-views.js"
-    }
+    },
+    "./assets/providers/*": "./assets/providers/*"
   },
   "files": [
     "dist",
+    "assets/providers",
     "!dist/**/*.map",
     "README.md",
     "LICENSE"
