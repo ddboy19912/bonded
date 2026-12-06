@@ -776,6 +776,8 @@ export function TestAgent() {
                   share={p.share}
                   onChanged={() => preview.refetch()}
                   pdfFileName={reportFileName(p.world ?? "vault", run.data.created_at)}
+                  run={run.data}
+                  world={p.world ?? "vault"}
                 />
               )}
               {p && runFinished && run.data?.report && (

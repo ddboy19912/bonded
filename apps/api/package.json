@@ -25,7 +25,9 @@
     "@bonded/keeper": "workspace:*",
     "@bondedhq/shared": "workspace:*",
     "@hono/node-server": "^1.19.9",
+    "@resvg/resvg-js": "^2.6.2",
     "@simplewebauthn/server": "14.0.3",
+    "geist": "^1.9.2",
     "hono": "4.13.9",
     "viem": "^2.56.9",
     "zod": "^4.6.5"

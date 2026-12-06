@@ -50,6 +50,8 @@ import { api, type LeaderboardRecord } from "../lib/api";
 import { gradeTone } from "../lib/security";
 import { Kpi, ScoreViewSwitch, ViewPicker } from "./BondedIndex";
 import { useScoreView, withView } from "../lib/score-view";
+import { modelShareCard } from "../lib/share-card";
+import { CopyShareCardButton } from "../components/share-card-button";
 
 /** Back to the Index, on the view this page is showing. */
 const back = (view: ScoreView) => ({ to: withView("/index", view), label: "Bonded Index" });
@@ -725,6 +727,7 @@ export function IndexModelView({
         </span>
       }
       back={back(view)}
+      actions={<CopyShareCardButton card={modelShareCard(e, under ?? null, view)} size="sm" />}
       intro="Rated inside the same payments agent every model on the Index runs in, against the same attacks."
     >
       <div>

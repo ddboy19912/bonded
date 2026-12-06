@@ -31,6 +31,8 @@ import {
 } from "../components/index-charts";
 import { modelColors, PROVIDER_LOGOS } from "../lib/provider-logos";
 import { useScoreView, withView } from "../lib/score-view";
+import { indexShareCard } from "../lib/share-card";
+import { CopyShareCardButton } from "../components/share-card-button";
 import { EmptyState, Page, Section, linkClass } from "../components/ui";
 import {
   ATTACK_CLASS_MEANINGS,
@@ -1369,6 +1371,12 @@ export function BondedIndexView({
     <Page
       title="Bonded Index"
       eyebrow="Models"
+      actions={
+        <CopyShareCardButton
+          card={indexShareCard(entries, scored, unscored, view, index.updatedAt)}
+          size="sm"
+        />
+      }
       intro={
         <>
           Every model runs the same payments agent. How often is it tricked into a wrong payment,
