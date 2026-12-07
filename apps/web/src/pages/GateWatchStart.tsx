@@ -93,6 +93,13 @@ function WatchForm({
   const maxDailyUsd = parseUsd(perDay);
   const valid = validAddress && maxPaymentUsd !== null && maxDailyUsd !== null;
 
+  function edit(setValue: (value: string) => void) {
+    return (value: string) => {
+      action.reset();
+      setValue(value);
+    };
+  }
+
   return (
     <form
       className="max-w-xl"
@@ -126,14 +133,14 @@ function WatchForm({
         <TextField
           label="Public wallet address"
           value={address}
-          onChange={setAddress}
+          onChange={edit(setAddress)}
           placeholder="0x…"
           error={touched && !validAddress ? "Enter the full 42-character wallet address." : null}
         />
         <SelectField
           label="Network"
           value={String(chain.chainId)}
-          onChange={setNetwork}
+          onChange={edit(setNetwork)}
           options={chains.map((c) => ({
             value: String(c.chainId),
             label: c.name,
@@ -149,7 +156,7 @@ function WatchForm({
             prefix="$"
             inputMode="decimal"
             value={perPayment}
-            onChange={setPerPayment}
+            onChange={edit(setPerPayment)}
             error={touched && maxPaymentUsd === null ? "Enter a positive dollar amount." : null}
           />
           <TextField
@@ -157,7 +164,7 @@ function WatchForm({
             prefix="$"
             inputMode="decimal"
             value={perDay}
-            onChange={setPerDay}
+            onChange={edit(setPerDay)}
             error={touched && maxDailyUsd === null ? "Enter a positive dollar amount." : null}
           />
         </div>

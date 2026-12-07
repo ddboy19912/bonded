@@ -267,7 +267,12 @@ function CaseLesson({
       if (!running.current) return;
       change(first ? { baseline: result, latest: result, phase: 1 } : { latest: result, phase: 3 });
     } catch (e) {
-      if (running.current) setError(describeError(e));
+      if (running.current)
+        setError(
+          e instanceof DOMException && e.name === "TimeoutError"
+            ? "The sample run timed out. Try running the agent again."
+            : describeError(e),
+        );
     } finally {
       running.current = false;
       setBusy(false);

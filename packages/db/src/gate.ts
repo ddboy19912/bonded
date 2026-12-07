@@ -365,19 +365,21 @@ export class GateStore {
       if ("wallet" in a) {
         await c.query("SELECT pg_advisory_xact_lock(7025, hashtext($1))", [a.wallet.id]);
         const existing = await c.query(
-          `SELECT a.*, w.chain_id, w.address FROM gate_accounts a
-           JOIN gate_watch_wallets w ON w.account_id=a.id WHERE w.id=$1`,
+          `SELECT a.*, w.chain_id, w.address, m.mandate AS original_mandate FROM gate_accounts a
+           JOIN gate_watch_wallets w ON w.account_id=a.id
+           JOIN gate_mandates m ON m.account_id=a.id AND m.version=1 WHERE w.id=$1`,
           [a.wallet.id],
         );
         const row = existing.rows[0];
         if (row) {
           const prior = account(row);
+          const original = row.original_mandate as GateMandateSnapshot;
           if (
             prior.owner === owner &&
             row.chain_id === a.wallet.chainId &&
             row.address === a.wallet.address &&
-            prior.maxPaymentCents === a.maxPaymentCents &&
-            prior.maxDailyCents === a.maxDailyCents
+            original.maxPaymentCents === a.maxPaymentCents &&
+            original.maxDailyCents === a.maxDailyCents
           )
             return prior;
           return { refused: "watch-conflict" as const };

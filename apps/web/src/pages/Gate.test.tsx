@@ -326,7 +326,10 @@ describe("the payment gate's rules page", () => {
   });
 
   it("validates a watch and keeps its draft across sign-in", async () => {
-    const save = vi.spyOn(gateApi, "startWatch").mockResolvedValue({ account });
+    const save = vi
+      .spyOn(gateApi, "startWatch")
+      .mockRejectedValueOnce(new Error("Watch could not be saved"))
+      .mockResolvedValue({ account });
     vi.spyOn(gateApi, "watchChains").mockResolvedValue({
       items: [{ chainId: 8453, name: "Base", tokens: ["USDC"] }],
     });
@@ -338,13 +341,17 @@ describe("the payment gate's rules page", () => {
     expect(save).not.toHaveBeenCalled();
     signedIn();
     fireEvent.click(await screen.findByRole("button", { name: "Start watching" }));
+    await screen.findByText("Watch could not be saved");
+    fireEvent.change(screen.getByLabelText("Per-payment limit"), { target: { value: "450" } });
+    expect(screen.queryByText("Watch could not be saved")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Start watching" }));
     expect(await screen.findByText("Watching for new transfers")).toBeTruthy();
     expect(save).toHaveBeenCalledWith(
       "sess",
       expect.objectContaining({
         address: WALLET,
         chainId: 8453,
-        maxPaymentUsd: 500,
+        maxPaymentUsd: 450,
         maxDailyUsd: 2000,
       }),
     );

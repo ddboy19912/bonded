@@ -46,7 +46,7 @@ it("keeps the baseline through a failed rerun and restores the experiment when s
   const run = vi
     .spyOn(playgroundApi, "run")
     .mockResolvedValueOnce(baseline)
-    .mockRejectedValueOnce(new Error("Please retry"))
+    .mockRejectedValueOnce(new DOMException("Timed out", "TimeoutError"))
     .mockResolvedValueOnce({
       ...baseline,
       security: 100,
@@ -74,7 +74,7 @@ it("keeps the baseline through a failed rerun and restores the experiment when s
   await click("Edit the agent");
   fireEvent.click(screen.getByLabelText("Use the approved amount"));
   await click("Run again");
-  await screen.findByRole("alert");
+  expect((await screen.findByRole("alert")).textContent).toContain("The sample run timed out");
   await click("Run again");
   await screen.findByText("The fix worked.");
   expect(run).toHaveBeenLastCalledWith("amount", ["amount"]);

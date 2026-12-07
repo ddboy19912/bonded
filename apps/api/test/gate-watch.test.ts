@@ -332,6 +332,14 @@ describe("Watch mode: wallets", () => {
     const [a, b] = await Promise.all([start(), start()]);
     expect([a.status, b.status]).toEqual([201, 201]);
     expect(a.body.account).toEqual(b.body.account);
+    const updated = await call(
+      "PUT",
+      `/gate/accounts/${a.body.account.id}`,
+      { maxPaymentUsd: 10 },
+      session,
+    );
+    expect(updated.status).toBe(200);
+    expect((await start()).body.account).toEqual(updated.body);
     expect(
       (await call("POST", "/gate/watches", { ...input, maxPaymentUsd: 10 }, session)).status,
     ).toBe(409);
