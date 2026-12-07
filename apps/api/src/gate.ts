@@ -360,7 +360,8 @@ export function gateRoutes(
     "/gate/sample-receipt",
     handle(async (c) => {
       limited(c, options.reads);
-      if (!options.receiptKey) throw new Refused(503, "The sample receipt signer is unavailable.");
+      if (!options.receiptKey)
+        throw new Refused(503, "The payment gate's receipt key isn't set up on this service.");
       return c.json(await sampleReceipt(options.receiptKey));
     }),
   );
@@ -372,7 +373,7 @@ export function gateRoutes(
       const owner = (await wallet(c)).toLowerCase();
       const input = watchInput.parse(await c.req.json());
       if (!options.watchChains?.includes(input.chainId) || options.maxWalletsPerAccount === 0)
-        throw new Refused(409, "Wallet monitoring is unavailable on that chain.");
+        throw new Refused(409, "Bonded can't read that chain on this service.");
       const account = await store.createAccount(
         {
           id: randomUUID(),
@@ -395,7 +396,7 @@ export function gateRoutes(
           409,
           account.refused === "watch-conflict"
             ? "This watch request was already used with different settings."
-            : "You have reached the gate account limit.",
+            : "This wallet has as many gate accounts as it may.",
         );
       return c.json({ account: accountView(account) }, 201);
     }),

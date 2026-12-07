@@ -1100,6 +1100,13 @@ export const PROBLEMS: readonly ProblemEntry[] = [
     /can't read that chain/i,
   ),
   entry(
+    "gate-watch-request-reused",
+    "gate",
+    "This watch request was already used with different settings.",
+    "Retry with the original wallet and limits, or use a new request id to create another watch.",
+    /watch request was already used/i,
+  ),
+  entry(
     "gate-watch-wallet-limit",
     "gate",
     "This gate account has as many wallets as it may, or already has this one.",

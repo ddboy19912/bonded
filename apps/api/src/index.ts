@@ -330,7 +330,7 @@ export function createApi(options: {
   app.get("/playground/cases", (c) => c.json(PLAYGROUND_CASES.map(playgroundBrief)));
   app.post("/playground/run", async (c) => {
     if (!writes.allow(clientAddress(c.req.raw.headers)))
-      return c.json({ error: "Too many runs. Please try again in a moment." }, 429);
+      return c.json({ error: "Too many requests. Try again in a few minutes." }, 429);
     const { scenario, rules } = playgroundInput.parse(await c.req.json());
     c.header("Cache-Control", "no-store");
     return c.json(await runPlayground(scenario, [...new Set(rules)]));

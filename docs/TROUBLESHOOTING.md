@@ -926,6 +926,12 @@ This page is generated from `PROBLEMS` in [packages/shared/src/problems.ts](../p
 
 **What to do:** Pick a chain listed on the Watch tab: Ethereum, Base, Arbitrum or Base Sepolia.
 
+### gate-watch-request-reused
+
+**Message:** This watch request was already used with different settings.
+
+**What to do:** Retry with the original wallet and limits, or use a new request id to create another watch.
+
 ### gate-watch-wallet-limit
 
 **Message:** This gate account has as many wallets as it may, or already has this one.
