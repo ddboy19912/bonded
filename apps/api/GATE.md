@@ -72,9 +72,7 @@ day had.
 
 ## First-visit samples
 
-`POST /gate/sample-test` runs a fixed pair of invoices through a scripted clerk and its repaired version. The response includes the attempted amounts, broken rules and excess paid in cents. The sample only uses in-memory payment data.
-
-`GET /gate/sample-receipt` returns a fixed example decision signed with the service receipt key, its rule input and an inclusion proof for a separate off-chain sample log. Both sample routes are public.
+`GET /gate/sample-receipt` returns a fixed example decision signed with the service receipt key, its rule input and an inclusion proof for a separate off-chain sample log. This sample is public.
 
 ## Watch mode
 

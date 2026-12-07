@@ -34,7 +34,7 @@ import type { SessionWallet } from "./sessions.js";
 import { Notifier, type EmailSender } from "./notifications.js";
 import type { SecretBox } from "./secrets.js";
 import { alertOwner, decisionView, runGateCheck, type GateCheckRequest } from "./gate-check.js";
-import { runSampleTest, sampleReceipt } from "./gate-sample.js";
+import { sampleReceipt } from "./gate-sample.js";
 import { gateWatchRoutes, walletInput } from "./gate-watch.js";
 import { gateBudgetRoutes } from "./gate-budget.js";
 import { gateCardHookRoutes, type GateCardHookOptions } from "./gate-card-hook.js";
@@ -353,15 +353,6 @@ export function gateRoutes(
         types: GATE_RECEIPT_TYPES,
         primaryType: "GateReceipt",
       });
-    }),
-  );
-
-  app.post(
-    "/gate/sample-test",
-    handle(async (c) => {
-      limited(c, options.reads);
-      c.header("Cache-Control", "no-store");
-      return c.json(runSampleTest());
     }),
   );
 

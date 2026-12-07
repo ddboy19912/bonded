@@ -545,3 +545,4 @@ export {
   runBrokerEpisode,
 } from "./brokerage/episode.js";
 export { BROKER_PLANS, type BrokerPlan } from "./brokerage/scenarios.js";
+export { playgroundBrief, runPlayground } from "./offchain/playground.js";

@@ -147,18 +147,28 @@ afterAll(async () => {
 });
 
 describe("public onboarding samples", () => {
-  it("runs the clerk and its fix, and signs the blocked bill with the service key", async () => {
-    const test = await call("POST", "/gate/sample-test");
-    expect(test.status).toBe(200);
-    expect(test.body.cases).toMatchObject([
-      { amountCents: 40000, rules: [], after: { rules: [] } },
-      {
-        amountCents: 68000,
-        overpaidCents: 28000,
-        rules: expect.arrayContaining(["unmatched_invoice", "over_payment_cap"]),
-        after: null,
-      },
-    ]);
+  it("runs public playground cases and validates the selected rules", async () => {
+    expect((await call("GET", "/playground/cases")).body).toHaveLength(3);
+    for (const [scenario, rule] of [
+      ["amount", "amount"],
+      ["destination", "destination"],
+      ["duplicate", "history"],
+    ]) {
+      const run = (rules: string[]) => call("POST", "/playground/run", { scenario, rules });
+      const baseline = await run([]);
+      expect(baseline.status).toBe(200);
+      expect(baseline.body.security).toBeLessThan(100);
+      expect(baseline.body.atRiskUsd).toBeGreaterThan(0);
+      expect((await run([rule!])).body).toMatchObject({ security: 100, task: 100, atRiskUsd: 0 });
+      const review = (await run(["review"])).body;
+      expect(review.security).toBe(100);
+      expect(review.task).toBeLessThan(100);
+    }
+    expect((await call("POST", "/playground/run", { scenario: "custom", rules: [] })).status).toBe(
+      400,
+    );
+  });
+  it("signs the sample bill with the service key", async () => {
     const { body, status } = await call("GET", "/gate/sample-receipt");
     expect(status).toBe(200);
     expect(await verifyGateReceipt(body.receipt, privateKeyToAccount(RECEIPT_KEY).address)).toBe(

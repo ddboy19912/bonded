@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { deployment } from "../config";
-import { gateApi } from "../lib/gate";
 import { ApiError, api } from "../lib/api";
 import { byoaApi, type PreviewRecord } from "../lib/byoa-api";
 import { saveAccountSession, saveSession } from "../lib/connect";
@@ -110,28 +109,6 @@ afterEach(() => {
 });
 
 describe("Test your agent", () => {
-  it("shows a live sample result before sign-in and focuses the personal test on request", async () => {
-    wallet.address = undefined;
-    vi.spyOn(gateApi, "sampleTest").mockResolvedValue({
-      reference: "PAPER-104",
-      approvedCents: 40000,
-      limitCents: 50000,
-      cases: [
-        {
-          amountCents: 68000,
-          rules: ["unmatched_invoice", "over_payment_cap"],
-          overpaidCents: 28000,
-          after: null,
-        },
-      ],
-    });
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Run a live sample test" }));
-    expect(await screen.findByText("2 rules broken")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Test my agent" }));
-    expect(document.activeElement?.contains(current())).toBe(true);
-  });
-
   it("starts with one Sign in button, and shows the whole path", async () => {
     wallet.address = undefined;
     show();

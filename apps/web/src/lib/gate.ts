@@ -8,7 +8,6 @@ import {
   GATE_RULE_WORDS,
   verifyGateLogProof,
   verifyGateReceipt,
-  type GateRule,
   type GateInput,
   type GateLogProof,
   type SignedGateReceipt,
@@ -308,18 +307,6 @@ export const gateApi = {
       `${account(id)}/card-hooks/${encodeURIComponent(hookId)}`,
       send(session, "DELETE"),
     ),
-  sampleTest: () =>
-    request<{
-      reference: string;
-      approvedCents: number;
-      limitCents: number;
-      cases: {
-        amountCents: number;
-        rules: GateRule[];
-        overpaidCents: number;
-        after: { rules: GateRule[] } | null;
-      }[];
-    }>("/gate/sample-test", { method: "POST", signal: AbortSignal.timeout(25000) }),
   sampleReceipt: () => request<SharedReceipt>("/gate/sample-receipt"),
   startWatch: (
     session: string,

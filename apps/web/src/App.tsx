@@ -139,6 +139,7 @@ export function Sidebar() {
       <nav aria-label="App" className="flex flex-col gap-6">
         <div className="flex flex-col">
           <Item to="/overview" icon={ICONS.overview} label="Overview" />
+          <Item to="/playground" icon={ICONS.agents} label="Playground" />
         </div>
         <Group label="Protect">
           <Item

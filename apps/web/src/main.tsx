@@ -50,6 +50,10 @@ const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
+      {
+        path: "/playground",
+        lazy: async () => ({ Component: (await import("./pages/Playground")).Playground }),
+      },
       { path: "/overview", element: <Overview /> },
       { path: "/arena", element: <Arena /> },
       { path: "/arena/episodes/:eventId", element: <Episode /> },

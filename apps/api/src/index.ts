@@ -14,6 +14,8 @@ import {
 } from "@bonded/db";
 import {
   AGENT_URL_KEYS_PATH,
+  PLAYGROUND_CASES,
+  PLAYGROUND_RULES,
   type AgentUrlSigner,
   QuoteError,
   REMOTE_KIND,
@@ -27,6 +29,8 @@ import {
 } from "@bondedhq/shared";
 import {
   AgentUrlClient,
+  playgroundBrief,
+  runPlayground,
   readLeaderboard,
   BountySpecError,
   loadAttackLibrary,
@@ -261,7 +265,7 @@ export function createApi(options: {
   // an owner session or a gate API key (gate.ts); the data APIs' (/data, /ci) an owner session, a
   // data API key, or nothing for the public Index (data-keys.ts).
   const PUBLIC_POST =
-    /^\/(bounties\/\d{1,78}\/reveal|self\/agents(\/\d{1,78}\/(rate|runner-token|agent-url|agent-url\/verify|agent-url\/secret|checks))?|quotes|sentinel\/check|self\/session|self\/notifications(\/webhook-secret|\/inbox\/read)?|previews(\/session|\/[0-9a-f-]{36}\/(stop|runner-token|agent-url|agent-url\/verify|agent-url\/secret|checks|rate|notifications|share))?|self\/agents\/\d{1,78}\/notifications|streams\/token|runner\/check)$/;
+    /^\/(bounties\/\d{1,78}\/reveal|self\/agents(\/\d{1,78}\/(rate|runner-token|agent-url|agent-url\/verify|agent-url\/secret|checks))?|playground\/run|quotes|sentinel\/check|self\/session|self\/notifications(\/webhook-secret|\/inbox\/read)?|previews(\/session|\/[0-9a-f-]{36}\/(stop|runner-token|agent-url|agent-url\/verify|agent-url\/secret|checks|rate|notifications|share))?|self\/agents\/\d{1,78}\/notifications|streams\/token|runner\/check)$/;
   const PUBLIC_PUT =
     /^\/(self\/notifications|previews\/[0-9a-f-]{36}\/(notifications|hosted-agent)|self\/agents\/\d{1,78}\/notifications)$/;
   const PUBLIC_DELETE =
@@ -318,6 +322,18 @@ export function createApi(options: {
     windowMs: 10 * 60_000,
     ...options.ownerRequests?.reads,
     now: ownerNow,
+  });
+  const playgroundInput = z.strictObject({
+    scenario: z.enum(PLAYGROUND_CASES),
+    rules: z.array(z.enum(PLAYGROUND_RULES)).max(PLAYGROUND_RULES.length),
+  });
+  app.get("/playground/cases", (c) => c.json(PLAYGROUND_CASES.map(playgroundBrief)));
+  app.post("/playground/run", async (c) => {
+    if (!writes.allow(clientAddress(c.req.raw.headers)))
+      return c.json({ error: "Too many runs. Please try again in a moment." }, 429);
+    const { scenario, rules } = playgroundInput.parse(await c.req.json());
+    c.header("Cache-Control", "no-store");
+    return c.json(await runPlayground(scenario, [...new Set(rules)]));
   });
   const wallet = sessionRoutes(app, {
     db,

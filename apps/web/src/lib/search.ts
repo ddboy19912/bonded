@@ -55,6 +55,7 @@ export const SEARCH_GROUPS: { kind: SearchKind; label: string; max: number }[] =
 export const SEARCH_PAGES: SearchItem[] = (
   [
     ["Overview", "/overview", "overview", ["home", "dashboard", "start"]],
+    ["Playground", "/playground", "agents", ["sandbox", "practice", "sample agent", "tour"]],
     ["Test your agent", "/agents/test", "test", ["preview", "rating", "try", "check"]],
     ["Payment gate", "/gate", "gate", ["gate", "payments", "accounts", "x402"]],
     ["Verify a receipt", "/gate/verify", "receipt", ["receipt", "check", "signature"]],

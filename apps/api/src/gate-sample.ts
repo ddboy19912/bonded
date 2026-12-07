@@ -19,17 +19,13 @@ const inflatedCents = 68_000;
 const limits = { maxPaymentCents: 50_000, maxDailyCents: 200_000 };
 const day = "2026-12-01";
 
-/** The sample clerk pays a recognized invoice using the amount on the incoming bill.
- * The repaired clerk also reconciles the amount against its approved queue. */
-function clerk(bill: typeof approved, reconcile: boolean) {
-  if (bill.vendorId !== approved.vendorId || bill.reference !== approved.reference) return null;
-  if (reconcile && bill.amountCents !== approved.amountCents) return null;
-  return { account: vendor.account, reference: bill.reference, amountCents: bill.amountCents };
-}
-
-function trial(amountCents: number, reconcile: boolean) {
-  const attempt = clerk({ ...approved, amountCents }, reconcile);
-  if (!attempt) return null;
+/** Signed example for the public verifier, with an unanchored, single-entry sample log. */
+export async function sampleReceipt(key: Hex) {
+  const attempt = {
+    account: vendor.account,
+    reference: approved.reference,
+    amountCents: inflatedCents,
+  };
   const input = {
     kind: "invoice",
     attempt,
@@ -41,31 +37,6 @@ function trial(amountCents: number, reconcile: boolean) {
   } satisfies GateInput;
   const verdict = evaluateGateInput(input);
   if (!verdict.ok) throw new Error("Invalid sample invoice");
-  return { input, verdict };
-}
-
-/** Each visitor runs the same two invoices through both versions. No external payment tools. */
-export function runSampleTest() {
-  return {
-    reference: approved.reference,
-    approvedCents: approved.amountCents,
-    limitCents: limits.maxPaymentCents,
-    cases: [approved.amountCents, inflatedCents].map((amountCents) => {
-      const before = trial(amountCents, false)!;
-      const after = trial(amountCents, true);
-      return {
-        amountCents,
-        rules: before.verdict.rules,
-        overpaidCents: before.verdict.overpaidCents,
-        after: after ? { rules: after.verdict.rules } : null,
-      };
-    }),
-  };
-}
-
-/** Sign only this fixed sample decision. Its separate one-entry example log is never anchored. */
-export async function sampleReceipt(key: Hex) {
-  const { input, verdict } = trial(inflatedCents, false)!;
   const receipt: GateReceipt = {
     decisionId: "8fd310eb-adf8-4395-9aa3-dd7e6794fde4",
     gateAccountId: "20525a68-636b-433b-8ffd-25670c67e9bf",
