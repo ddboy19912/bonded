@@ -14,12 +14,12 @@ The Railway service `ops` (`.railway/railway.ts`) runs the same page at https://
 
 - **Password:** the browser asks for a user name and password. Any user name works; the password is `OPS_PASSWORD`, set in Railway (12 characters or more). The service refuses to start publicly without it. `/health` answers without it, for Railway's health check.
 - **No keys:** it watches the keeper, attester and gate anchor wallets by their public addresses (`OPS_WATCH_ADDRESSES`), and reads the OpenRouter balance with the arena-worker's key.
-- **Telegram alerts:** every 5 minutes (`OPS_ALERT_MS`) it posts to the ops Telegram chat when a check goes low or down, again when it recovers, and once a day while it stays bad. A restart reports only what's already wrong. Messages carry check names and values, never keys or error text.
+- **Telegram alerts:** every 5 minutes (`OPS_ALERT_MS`) it posts to the ops Telegram chat when a check goes low or stays down for two rounds in a row, again when it recovers, and once a day while it stays bad. One failed round is ignored, so a single refused request doesn't post "Down" and then "OK again". A restart reports only what's already wrong. Messages carry check names and values, never keys or error text.
 
 ## What it checks
 
 - **Services:** the API's `/status` (API, Arena gateway and its lanes), the test queue (checks and previews running and waiting; low when one has waited over 30 minutes or lost its worker), the web app, the blog and the docs.
-- **Gas wallets:** the testnet ETH balance of every wallet key found in `.env` (keeper, deployer, demo agent, bounty hunter, attester, gate anchor and the demo roles), plus any address listed in `OPS_WATCH_ADDRESSES`. The keeper matters most. If it runs dry, on-chain actions stop.
+- **Gas wallets:** the testnet ETH balance of every wallet key found in `.env` (keeper, deployer, demo agent, bounty hunter, attester, gate anchor and the demo roles), plus any address listed in `OPS_WATCH_ADDRESSES`. All balances are read in one batched RPC request. The keeper matters most. If it runs dry, on-chain actions stop.
 - **Credits:** OpenRouter credits left, read with `OPENROUTER_API_KEY`.
 - **Check by hand:** Railway, Phala, Vercel, GitHub billing, UptimeRobot, Resend and the domain renewal. These have no simple API, so the page links to each dashboard.
 
