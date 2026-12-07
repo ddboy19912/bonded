@@ -63,7 +63,7 @@ it("keeps the baseline through a failed rerun and restores the experiment when s
     </MemoryRouter>,
   );
   const click = async (name: string) =>
-    fireEvent.click(await screen.findByRole("button", { name, exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name }));
   await click("Run sample agent");
   await click("Change the rules");
   fireEvent.click(screen.getByLabelText("Use the approved amount"));
