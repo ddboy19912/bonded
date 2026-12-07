@@ -1,10 +1,11 @@
-// Telegram alerts for the ops dashboard: a message when a check goes low or down, another when it
-// recovers, and a reminder once a day while it stays bad. Messages carry check names and their
-// values (a balance, "Up", a queue count), never keys or error text.
+// Telegram alerts for the ops dashboard: a message when a check goes low or stays down for two
+// rounds, another when it recovers, and a reminder once a day while it stays bad. Messages carry
+// check names and their values (a balance, "Up", a queue count), never keys or error text.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BAD = new Set(["low", "down"]);
 const LABEL = { low: "Low", down: "Down" };
+const DOWN_ROUNDS = 2;
 
 const keyOf = (r) => `${r.group}::${r.name}`;
 
@@ -18,6 +19,16 @@ export function alertsFor(results, state, now = Date.now()) {
     if (r.status === "manual") continue;
     const key = keyOf(r);
     const prev = state.get(key);
+    // A check has to be down DOWN_ROUNDS rounds in a row before it counts, so one failed request
+    // doesn't post "Down" and then "OK again" five minutes later. Until then the last status
+    // stands (a check never seen before stands as ok). Low balances are real readings and report
+    // at once.
+    const downs = r.status === "down" ? (prev?.downs ?? 0) + 1 : 0;
+    if (prev) prev.downs = downs;
+    if (r.status === "down" && prev?.status !== "down" && downs < DOWN_ROUNDS) {
+      if (!prev) state.set(key, { status: "ok", at: now, downs });
+      continue;
+    }
     const bad = BAD.has(r.status);
     if (!prev) {
       // The first round only reports what's already wrong, so a restart doesn't spam "OK".
