@@ -211,7 +211,7 @@ async function checkPage(name, url) {
   }
 }
 
-async function checkWallets(cfg, env) {
+export async function checkWallets(cfg, env) {
   const wallets = walletsFromEnv(env);
   for (const { label, address } of watchedFromEnv(env)) {
     const known = wallets.find((w) => w.address.toLowerCase() === address.toLowerCase());
@@ -230,7 +230,11 @@ async function checkWallets(cfg, env) {
       },
     ];
   }
-  const client = createPublicClient({ transport: http(cfg.rpcUrl, { timeout: 10_000 }) });
+  // One batched request for every balance. A request per wallet let the public RPC refuse one or
+  // two of them in a round, which showed healthy wallets as down.
+  const client = createPublicClient({
+    transport: http(cfg.rpcUrl, { timeout: 10_000, batch: true }),
+  });
   return Promise.all(
     wallets.map(async ({ address, roles }) => {
       const base = {
