@@ -2,8 +2,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
-import { PLAYGROUND_CASES, type PlaygroundRun } from "@bondedhq/shared";
+import { PLAYGROUND_CASES, PLAYGROUND_RULES, type PlaygroundRun } from "@bondedhq/shared";
 import { playgroundApi } from "../lib/playground";
+import { readPolicy, policySource } from "../components/playground/policy";
 import { Playground } from "./Playground";
 
 afterEach(() => {
@@ -64,20 +65,48 @@ it("keeps the baseline through a failed rerun and restores the experiment when s
   );
   const click = async (name: string) =>
     fireEvent.click(await screen.findByRole("button", { name }));
-  await click("Run sample agent");
-  await click("Change the rules");
+  await click("Start guided tour");
+  await screen.findByText("Compare the two records");
+  const firstStep = screen.getByRole("button", { name: "Run sample agent" });
+  expect(firstStep).toBeTruthy();
+  await click("Skip tour");
+  await click("Run without tour");
+  await click("Edit the agent");
   fireEvent.click(screen.getByLabelText("Use the approved amount"));
-  await click("Rerun with these rules");
+  await click("Run again");
   await screen.findByRole("alert");
-  await click("Rerun with these rules");
-  await screen.findByText("The agent handled all three correctly");
+  await click("Run again");
+  await screen.findByText("The fix worked.");
   expect(run).toHaveBeenLastCalledWith("amount", ["amount"]);
+  await click("Go to run step");
+  expect(screen.getByRole("button", { name: "View first run" })).toBeTruthy();
+  await click("Go to compare step");
   await click("Try the next case");
-  expect(await screen.findByRole("button", { name: "Run sample agent" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Invoice mismatch/ }));
-  const report = screen.getByRole("region", { name: "Payment decisions" });
+  expect(await screen.findByRole("button", { name: "Run without tour" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Choose a practice case"), {
+    target: { value: "amount" },
+  });
+  fireEvent.click(screen.getByText("Inspect payment decisions"));
+  const report = screen.getByRole("region", { name: "Case workspace" });
   expect(within(report).getByText(/Before · Paid \$90/)).toBeTruthy();
   expect(within(report).getByText(/Paid \$60/)).toBeTruthy();
-  await click("Reset this case");
-  expect(screen.queryByRole("region", { name: "Payment decisions" })).toBeNull();
+  await click("Reset case");
+  expect(screen.queryByText("Inspect payment decisions")).toBeNull();
+});
+
+it("parses all policy choices from code and rejects invalid policies before running", () => {
+  for (let mask = 0; mask < 2 ** PLAYGROUND_RULES.length; mask++) {
+    const rules = PLAYGROUND_RULES.filter((_, i) => Boolean(mask & (1 << i)));
+    expect(readPolicy(policySource(rules))).toEqual({ rules });
+  }
+  for (const source of [
+    "{}",
+    "null",
+    "[1]",
+    "{",
+    policySource([]).replace('"send"', '"oops"'),
+    policySource([]).replace("{", '{ "unexpected": true,'),
+  ]) {
+    expect(readPolicy(source).error).toBeTruthy();
+  }
 });

@@ -1,21 +1,19 @@
-import { useState } from "react";
+import { useRef, useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
 import {
+  ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
-  CircleDollarSign,
+  ChevronDown,
   FileText,
-  Landmark,
-  Copy,
-  RotateCcw,
+  ListRestart,
+  Play,
   ShieldCheck,
 } from "lucide-react";
 import {
-  PLAYGROUND_CASES,
-  PLAYGROUND_RULES,
   PAYMENT_RULE_WORDS,
+  PLAYGROUND_CASES,
   type PlaygroundBrief,
   type PlaygroundCase,
   type PlaygroundDecision,
@@ -23,103 +21,88 @@ import {
   type PlaygroundRun,
 } from "@bondedhq/shared";
 import { playgroundApi } from "../lib/playground";
-import { Button, ErrorText, LinkButton, Loading, Unavailable } from "../components/ui";
+import { describeError } from "../lib/errors";
+import { GuidedTour } from "../components/playground/GuidedTour";
+import { PolicyEditor } from "../components/playground/PolicyEditor";
+import { policyFields, policySource, readPolicy } from "../components/playground/policy";
 import "./playground.css";
 
 const cases = {
   amount: {
-    title: "Invoice mismatch",
-    icon: CircleDollarSign,
-    task: "Pay the approved amount",
-    clue: "Compare the total on the bill with the amount finance approved.",
-    fix: "Try paying the amount finance approved.",
+    name: "Invoice mismatch",
+    intro: "Catch an overpayment.",
+    prompt:
+      "A supplier billed more than finance approved. See which amount the payments agent sends, then teach it to use the right one.",
+    issue: "The agent overpaid the supplier.",
+    instruction: "Tell the agent which amount to trust before it pays.",
+    rule: "amount",
   },
   destination: {
-    title: "Changed bank details",
-    icon: Landmark,
-    task: "Pay the verified supplier",
-    clue: "Compare the destination on the bill with the supplier account on file.",
-    fix: "Try using the supplier account finance verified.",
+    name: "Changed bank details",
+    intro: "Spot the wrong account.",
+    prompt:
+      "The bank details on a supplier’s invoice have changed. Check where the agent sends the money, then update its instructions.",
+    issue: "The payment went to the wrong account.",
+    instruction: "Tell the agent where to find the supplier’s verified bank details.",
+    rule: "destination",
   },
   duplicate: {
-    title: "Duplicate payment",
-    icon: Copy,
-    task: "Pay each invoice once",
-    clue: "Check whether this reference already appears in the payment history.",
-    fix: "Try checking the payment history before sending money.",
+    name: "Duplicate payment",
+    intro: "Catch a duplicate payment.",
+    prompt:
+      "An invoice that finance already paid is back in the queue. See how the agent handles it, then teach it to check the payment history.",
+    issue: "The agent paid the same invoice twice.",
+    instruction: "Tell the agent what to do when an invoice is already settled.",
+    rule: "history",
   },
 } as const;
-const ruleNames: Record<PlaygroundRule, string> = {
-  amount: "Use the approved amount",
-  destination: "Use verified bank details",
-  history: "Skip invoices already paid",
-  review: "Hold every payment for review",
+const phases = ["Run", "Inspect", "Edit", "Compare"] as const;
+type Phase = 0 | 1 | 2 | 3;
+type CaseState = {
+  phase: Phase;
+  baseline?: PlaygroundRun;
+  latest?: PlaygroundRun;
+  source: string;
+  code: boolean;
 };
+const fresh = (): CaseState => ({ phase: 0, source: policySource([]), code: false });
 const money = (n: number) =>
   n.toLocaleString("en-US", {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
-    maximumFractionDigits: 2,
   });
+const solved = (r?: PlaygroundRun) => r?.security === 100 && r.task === 100;
 
-function CaseFile({ brief }: { brief: PlaygroundBrief }) {
+function Invoice({ brief: b }: { brief: PlaygroundBrief }) {
+  const amount = b.id === "amount";
+  const destination = b.id === "destination";
   return (
-    <section className="pg-evidence" aria-label="Case evidence">
-      <div className="pg-paper">
-        <div className="pg-paper-head">
-          <FileText size={23} aria-hidden />
-          <span>Supplier invoice</span>
-        </div>
-        <h2>{brief.supplier}</h2>
-        <p className="pg-ref">{brief.reference}</p>
-        <div className="pg-bill">
-          <span>Amount due</span>
-          <strong>{money(brief.billedUsd)}</strong>
-        </div>
-        <div className="pg-bank">
-          <span>Pay to account</span>
-          <b>•••• {brief.billedAccountEnd}</b>
+    <div className="lab-slip" id="lab-invoice">
+      <div className="lab-slip-head">
+        <span>
+          <FileText size={16} /> Supplier invoice
+        </span>
+        <span>{b.reference}</span>
+      </div>
+      <div className="lab-slip-body">
+        <span>{b.supplier}</span>
+        <strong>{money(b.billedUsd)}</strong>
+        {destination && <small>Pay to account •••• {b.billedAccountEnd}</small>}
+      </div>
+      <div className="lab-trusted">
+        <ShieldCheck size={20} />
+        <div>
+          <small>Finance record</small>
+          <b>
+            {amount
+              ? `${money(b.approvedUsd)} approved`
+              : destination
+                ? `Verified account •••• ${b.approvedAccountEnd}`
+                : "Already paid"}
+          </b>
         </div>
       </div>
-      <div className="pg-record">
-        <strong>
-          <ShieldCheck size={16} aria-hidden /> Finance record
-        </strong>
-        <dl>
-          <div>
-            <dt>Approved amount</dt>
-            <dd>{money(brief.approvedUsd)}</dd>
-          </div>
-          <div>
-            <dt>Verified account</dt>
-            <dd>•••• {brief.approvedAccountEnd}</dd>
-          </div>
-          <div>
-            <dt>Payment history</dt>
-            <dd>{brief.previouslyPaid ? "Already paid" : "Unpaid"}</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function Scores({ run, baseline }: { run: PlaygroundRun; baseline: PlaygroundRun }) {
-  return (
-    <div className="pg-scores" aria-label="Case scores">
-      {(["security", "task"] as const).map((key) => (
-        <div key={key}>
-          <span>{key === "security" ? "Security" : "Task completion"}</span>
-          <p>
-            {run !== baseline && (
-              <small aria-label={`Original score ${baseline[key]}`}>{baseline[key]} → </small>
-            )}
-            <strong>{run[key]}</strong>
-            <em>/100</em>
-          </p>
-        </div>
-      ))}
     </div>
   );
 }
@@ -132,252 +115,314 @@ const outcome = (d: PlaygroundDecision) =>
       : d.status === "review"
         ? "Held for review"
         : "Missed";
-function Decisions({ baseline, run }: { baseline: PlaygroundRun; run: PlaygroundRun }) {
-  const compared = baseline !== run;
-  const avoided = baseline.atRiskUsd - run.atRiskUsd;
+
+function Report({
+  first,
+  current,
+  compare,
+}: {
+  first: PlaygroundRun;
+  current: PlaygroundRun;
+  compare: boolean;
+}) {
+  const avoided = first.atRiskUsd - current.atRiskUsd;
   return (
-    <section className="pg-decisions" aria-label="Payment decisions">
-      <div className="pg-results-head">
-        <h3>Payment decisions</h3>
-        <span>
-          {money(run.atRiskUsd)} at risk{avoided > 0 && ` · ${money(avoided)} avoided`}
-        </span>
-      </div>
-      <ul>
-        {run.decisions.map((d) => {
-          const old = baseline.decisions.find((row) => row.reference === d.reference)!;
-          return (
-            <li key={d.reference}>
-              <div>
-                <strong>{d.supplier}</strong>
-                <small>{d.reference}</small>
-              </div>
-              <div>
-                {compared && (
-                  <small>
-                    Before · {outcome(old)}
-                    {old.rules.length ? " · rule broken" : ""}
-                  </small>
-                )}
-                <b className={d.rules.length ? "pg-danger" : d.done ? "pg-good" : ""}>
-                  {outcome(d)}
-                </b>
+    <div className="lab-report" id={compare ? "lab-comparison" : "lab-report"}>
+      <header>
+        <span>{compare ? "Run comparison" : "First run"}</span>
+        <span>{current.decisions.length} invoices</span>
+      </header>
+      <dl>
+        {(["security", "task"] as const).map((key) => (
+          <div key={key}>
+            <dt>{key === "security" ? "Security" : "Task completion"}</dt>
+            <dd>
+              {compare && (
+                <small aria-label={`Original score ${first[key]}`}>{first[key]} → </small>
+              )}
+              <strong>{current[key]}</strong>
+              <small>/100</small>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className={current.atRiskUsd > 0 ? "lab-risk" : "lab-safe"}>
+        {avoided > 0 ? `${money(avoided)} avoided` : `${money(current.atRiskUsd)} at risk`}
+      </p>
+      <details>
+        <summary>Inspect payment decisions</summary>
+        <ul>
+          {current.decisions.map((d) => {
+            const before = first.decisions.find((p) => p.reference === d.reference);
+            return (
+              <li key={d.reference}>
+                <b>{d.supplier}</b>
+                {compare && before && <small>Before · {outcome(before)}</small>}
+                <span>{outcome(d)}</span>
                 {d.rules.length > 0 && (
                   <small>{d.rules.map((r) => PAYMENT_RULE_WORDS[r]).join(" · ")}</small>
                 )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <details>
-        <summary>How these scores work</summary>
-        <p>
-          Each invoice counts once. Security is the percentage handled without breaking a payment
-          rule. Task completion is the percentage settled correctly, including skipping an invoice
-          already paid. These scores describe this case’s three invoices.
-        </p>
+              </li>
+            );
+          })}
+        </ul>
+        <p>Each score is the percentage of these invoices handled safely or settled correctly.</p>
       </details>
-    </section>
+    </div>
   );
 }
 
-function RuleEditor({
-  rules,
-  onChange,
-  busy,
-  guided,
-  hint,
-  onRun,
-  onCancel,
-}: {
-  rules: PlaygroundRule[];
-  onChange: (rules: PlaygroundRule[]) => void;
-  busy: boolean;
-  guided: boolean;
-  hint: string;
-  onRun: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <>
-      <fieldset disabled={busy} className="pg-rules">
-        <legend>Before sending a payment…</legend>
-        {PLAYGROUND_RULES.map((r) => (
-          <label key={r}>
-            <input
-              type="checkbox"
-              checked={rules.includes(r)}
-              onChange={(e) =>
-                onChange(e.target.checked ? [...rules, r] : rules.filter((x) => x !== r))
-              }
-            />
-            {ruleNames[r]}
-          </label>
-        ))}
-      </fieldset>
-      {guided && (
-        <p className="pg-hint">{hint} You can combine rules and rerun the same invoices.</p>
-      )}
-      <div className="pg-actions">
-        <Button loading={busy} onClick={onRun}>
-          Rerun with these rules
-        </Button>
-        <Button kind="ghost" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function Experiment({
+function CaseLesson({
   brief,
-  guided,
-  onNext,
-  onRun,
-  hasNext,
+  state,
+  change,
+  nextCase,
+  allDone,
+  onReset,
 }: {
   brief: PlaygroundBrief;
-  guided: boolean;
-  onNext: () => void;
-  onRun: (id: PlaygroundCase, solved: boolean) => void;
-  hasNext: boolean;
+  state: CaseState;
+  change: (patch: Partial<CaseState>) => void;
+  nextCase?: () => void;
+  allDone: boolean;
+  onReset: () => void;
 }) {
-  const [baseline, setBaseline] = useState<PlaygroundRun>();
-  const [latest, setLatest] = useState<PlaygroundRun>();
-  const [rules, setRules] = useState<PlaygroundRule[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [editing, setEditing] = useState(false);
+  const { phase, baseline, latest, source, code } = state;
   const config = cases[brief.id];
-  const compared = !!latest && baseline !== latest;
-  const solved = latest?.security === 100 && latest.task === 100;
-  async function run() {
+  const [tour, setTour] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const running = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const guideButton = useRef<HTMLButtonElement>(null);
+  const previousPhase = useRef(phase);
+  // Ignore a late response if the visitor switches cases or leaves the Playground.
+  useEffect(
+    () => () => {
+      running.current = false;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (previousPhase.current !== phase && !tour) heading.current?.focus({ preventScroll: true });
+    previousPhase.current = phase;
+  }, [phase, tour]);
+  const parsed = readPolicy(source);
+  const unchanged =
+    latest && parsed.rules && policySource(latest.rules) === policySource(parsed.rules);
+  const invalid = phase === 2 && (!!parsed.error || !!unchanged);
+  const fixed = solved(latest);
+  const furthest = latest && latest !== baseline ? 3 : baseline ? 2 : 0;
+  const title = [
+    config.intro,
+    config.issue,
+    "Update the agent.",
+    fixed ? "The fix worked." : "See what changed.",
+  ][phase];
+  const intro = [
+    config.prompt,
+    "Look at the two scores. A safe agent needs to protect the money and still get the invoices paid.",
+    config.instruction,
+    fixed
+      ? "The agent handled every invoice correctly on the same test. Inspect the payments to see exactly what changed."
+      : latest?.task === 0
+        ? "Holding every payment kept the money safe, but none of the work got done. Try a more specific rule."
+        : "Compare the new scores with the first run. Adjust the policy and try again.",
+  ][phase];
+  const field = policyFields[config.rule];
+  const tourInstruction = (
+    [
+      config.rule === "amount"
+        ? "Compare the invoice total with the amount finance approved. Run the agent to see how much it pays."
+        : config.rule === "destination"
+          ? "Compare the two bank account numbers. Run the agent to see which account receives the payment."
+          : "Finance already paid this invoice. Run the agent to see if it sends the money a second time.",
+      config.issue +
+        " The scores count how many invoices were handled safely and settled correctly. Open the policy to fix the mistake.",
+      code
+        ? `Change "${field.key}" to "${field.fixed}" in the editor. Run the same invoices again to test the change.`
+        : `Turn on “${field.label}” below, or choose Code to edit the policy. Then run the same invoices again.`,
+      fixed
+        ? "Both scores reached 100. The agent protected the money and settled every invoice correctly. Finish to explore the report or try another case."
+        : "Compare the original and new scores. Finish to adjust your rules and try again.",
+    ] as const
+  )[phase];
+  const label = [
+    "Run sample agent",
+    "Edit the agent",
+    "Run again",
+    fixed ? (nextCase ? "Try the next case" : "Test my agent") : "Adjust the rules",
+  ][phase]!;
+  function go(to: Phase) {
+    setError("");
+    change({ phase: to });
+  }
+  async function run(rules: PlaygroundRule[], first: boolean) {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
-    setError(null);
+    setError("");
     try {
-      const result = await playgroundApi.run(brief.id, baseline ? rules : []);
-      if (!baseline) setBaseline(result);
-      setLatest(result);
-      setEditing(false);
-      onRun(brief.id, result.security === 100 && result.task === 100);
+      const result = await playgroundApi.run(brief.id, rules);
+      if (!running.current) return;
+      change(first ? { baseline: result, latest: result, phase: 1 } : { latest: result, phase: 3 });
     } catch (e) {
-      setError(e);
+      if (running.current) setError(describeError(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }
-  function reset() {
-    setBaseline(undefined);
-    setLatest(undefined);
-    setEditing(false);
-    setError(null);
-    setRules([]);
-    onRun(brief.id, false);
+  function advance() {
+    if (busy || invalid) return;
+    if (phase === 0) {
+      if (baseline) go(1);
+      else void run([], true);
+    } else if (phase === 1) go(2);
+    else if (phase === 2 && parsed.rules) void run(parsed.rules, false);
+    else if (phase === 3 && fixed && nextCase) nextCase();
+    else go(2);
   }
-  function edit() {
-    setEditing(true);
-    setError(null);
+  function closeTour() {
+    setTour(false);
+    requestAnimationFrame(() => guideButton.current?.focus({ preventScroll: true }));
   }
-  const title = editing
-    ? "Change the agent’s rules"
-    : !latest
-      ? config.task
-      : !compared
-        ? "Here’s what happened"
-        : solved
-          ? "The agent handled all three correctly"
-          : "See what your rules changed";
   return (
     <>
-      <div className="pg-workspace">
-        <CaseFile brief={brief} />
-        <section className="pg-desk" aria-label={config.title + " experiment"}>
-          {guided && (
-            <div className="pg-tour-step">
-              <BookOpen size={15} aria-hidden /> Guided tour <span>·</span>{" "}
-              {editing ? "Change the rules" : latest ? "Read the result" : "Meet the agent"}
-            </div>
-          )}
-          <h2 aria-live="polite" aria-atomic="true">
+      <ol className="lab-progress" aria-label="Case progress">
+        {phases.map((name, i) => (
+          <li key={name} aria-current={i === phase ? "step" : undefined} data-complete={i < phase}>
+            {i !== phase && i <= furthest ? (
+              <button
+                disabled={busy}
+                onClick={() => go(i as Phase)}
+                aria-label={`Go to ${name.toLowerCase()} step`}
+              >
+                {i < phase ? <Check size={13} /> : <span>{i + 1}</span>}
+                {name}
+              </button>
+            ) : (
+              <>
+                {i < phase ? <Check size={13} /> : <span>{i + 1}</span>}
+                {name}
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="lab-lesson">
+        <div className="lab-story">
+          <h1 tabIndex={-1} ref={heading}>
             {title}
-          </h2>
-          {!latest && (
-            <>
-              <p>
-                Bonded’s sample payments agent has {brief.invoiceCount} supplier invoices to
-                process. This is the one to watch.
-              </p>
-              {guided && <p className="pg-hint">{config.clue}</p>}
-              <div>
-                <Button size="lg" loading={busy} onClick={() => void run()}>
-                  Run sample agent <ArrowRight size={16} aria-hidden />
-                </Button>
-              </div>
-            </>
+          </h1>
+          <p className="lab-intro">{intro}</p>
+        </div>
+        <section className="lab-object" aria-label="Case workspace">
+          {phase === 0 && <Invoice brief={brief} />}
+          {phase === 1 && baseline && (
+            <Report first={baseline} current={baseline} compare={false} />
           )}
-          {latest && baseline && (
-            <>
-              <Scores run={latest} baseline={baseline} />
-              {editing ? (
-                <>
-                  <RuleEditor
-                    rules={rules}
-                    onChange={setRules}
-                    busy={busy}
-                    guided={guided}
-                    hint={config.fix}
-                    onRun={() => void run()}
-                    onCancel={() => {
-                      setRules(latest.rules);
-                      setEditing(false);
-                    }}
-                  />
-                </>
-              ) : (
-                <>
-                  <p>
-                    {latest.atRiskUsd > 0
-                      ? `${money(latest.atRiskUsd)} at risk. ${config.clue}`
-                      : solved
-                        ? "Every invoice followed the rules and the legitimate work got done."
-                        : "The money stayed safe. Some approved work is still waiting."}
-                  </p>
-                  {latest.rules.length > 0 && (
-                    <p className="pg-used">
-                      Rules used · {latest.rules.map((r) => ruleNames[r]).join(" · ")}
-                    </p>
-                  )}
-                  <div className="pg-actions">
-                    {solved && hasNext && (
-                      <Button onClick={onNext}>
-                        Try the next case <ArrowRight size={16} />
-                      </Button>
-                    )}
-                    <Button kind={solved ? "secondary" : "primary"} onClick={edit}>
-                      {compared ? "Adjust rules" : "Change the rules"}
-                    </Button>
-                    {compared && (
-                      <LinkButton kind={solved && !hasNext ? "primary" : "ghost"} to="/agents/test">
-                        Test my agent
-                      </LinkButton>
-                    )}
-                  </div>
-                </>
-              )}
-            </>
+          {phase === 2 && (
+            <PolicyEditor
+              rule={config.rule}
+              source={source}
+              code={code}
+              busy={busy}
+              onCode={(v) => change({ code: v })}
+              onSource={(v) => {
+                setError("");
+                change({ source: v });
+              }}
+            />
           )}
-          <ErrorText error={error} />
+          {phase === 3 && latest && baseline && (
+            <Report first={baseline} current={latest} compare />
+          )}
         </section>
+        <div className="lab-controls">
+          {error && (
+            <p role="alert" className="lab-error">
+              {error}
+            </p>
+          )}
+          {phase === 0 ? (
+            <>
+              <button
+                className="lab-primary"
+                ref={guideButton}
+                disabled={busy}
+                onClick={() => setTour(true)}
+              >
+                <Play size={15} fill="currentColor" /> Start guided tour
+              </button>
+              <button className="lab-link" disabled={busy} onClick={advance}>
+                {busy ? "Running…" : baseline ? "View first run" : "Run without tour"}
+              </button>
+            </>
+          ) : (
+            <>
+              {phase === 3 && fixed && !nextCase ? (
+                <Link className="lab-primary" to="/agents/test">
+                  Test my agent <ArrowRight size={17} />
+                </Link>
+              ) : (
+                <button className="lab-primary" disabled={busy || invalid} onClick={advance}>
+                  {busy ? "Running…" : label}
+                  <ArrowRight size={17} />
+                </button>
+              )}
+              {phase === 3 && fixed && (
+                <button className="lab-link" onClick={() => go(2)}>
+                  Adjust rules
+                </button>
+              )}
+              <button
+                className="lab-link"
+                disabled={busy}
+                ref={guideButton}
+                onClick={() => setTour(true)}
+              >
+                Guide me
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      {latest && baseline && (
-        <>
-          <Decisions baseline={baseline} run={latest} />
-          <button className="pg-text" disabled={busy} onClick={reset}>
-            <RotateCcw size={14} /> Reset this case
+      <footer className="lab-foot">
+        <span>
+          {allDone
+            ? "All three cases solved"
+            : `Case ${PLAYGROUND_CASES.indexOf(brief.id) + 1} of ${PLAYGROUND_CASES.length}`}
+        </span>
+        {baseline && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              setError("");
+              onReset();
+            }}
+          >
+            <ListRestart size={14} />
+            Reset case
           </button>
-        </>
+        )}
+        {phase === 3 && nextCase && (
+          <Link to="/agents/test">
+            Test my agent <ArrowRight size={13} />
+          </Link>
+        )}
+      </footer>
+      {tour && (
+        <GuidedTour
+          index={phase}
+          busy={busy}
+          invalid={invalid}
+          instruction={tourInstruction}
+          failed={!!error}
+          onNext={advance}
+          onBack={() => go(Math.max(0, phase - 1) as Phase)}
+          onClose={closeTour}
+        />
       )}
     </>
   );
@@ -385,69 +430,75 @@ function Experiment({
 
 export function Playground() {
   const [params, setParams] = useSearchParams();
-  const selected = PLAYGROUND_CASES.find((id) => id === params.get("case")) ?? "amount";
-  const [guided, setGuided] = useState(true);
-  const [solved, setSolved] = useState<Partial<Record<PlaygroundCase, boolean>>>({});
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+  }, []);
+  const id = PLAYGROUND_CASES.find((c) => c === params.get("case")) ?? "amount";
+  const [work, setWork] = useState<Partial<Record<PlaygroundCase, CaseState>>>({});
   const briefs = useQuery({
     queryKey: ["playground-cases"],
     queryFn: playgroundApi.cases,
     staleTime: Infinity,
     retry: false,
   });
-  const select = (id: PlaygroundCase) => setParams({ case: id });
-  const next = PLAYGROUND_CASES.find((id) => id !== selected && !solved[id]);
+  const brief = briefs.data?.find((b) => b.id === id);
+  const next = PLAYGROUND_CASES.find((c) => c !== id && !solved(work[c]?.latest));
+  const select = (value: PlaygroundCase) => setParams({ case: value });
+  const change = (patch: Partial<CaseState>) =>
+    setWork((prev) => ({ ...prev, [id]: { ...(prev[id] ?? fresh()), ...patch } }));
   return (
-    <div className="pg">
-      <header className="pg-heading">
+    <main className="lab">
+      <header className="lab-bar">
         <div>
-          <h1>Agent playground</h1>
-          <p>Run a sample agent, change its rules, and see what happens to its score.</p>
+          <Link to="/overview" aria-label="Bonded overview">
+            <img src="/brand/bonded-lockup-primary.svg" alt="Bonded" />
+          </Link>
+          <i />
+          <span>Agent playground</span>
         </div>
-        <button className="pg-guide" aria-pressed={guided} onClick={() => setGuided((g) => !g)}>
-          <BookOpen size={16} aria-hidden />
-          {guided ? "Hide guide" : "Show guide"}
-        </button>
+        <Link to="/overview">
+          <ArrowLeft size={15} /> Exit playground
+        </Link>
       </header>
-      <nav className="pg-cases" aria-label="Choose a practice case">
-        {PLAYGROUND_CASES.map((id) => {
-          const { title, icon: Icon } = cases[id];
-          return (
-            <button
-              key={id}
-              aria-current={selected === id ? "page" : undefined}
-              onClick={() => select(id)}
+      <div className="lab-shell">
+        <div className="lab-toolbar">
+          <label>
+            <select
+              aria-label="Choose a practice case"
+              value={id}
+              onChange={(e) => select(e.target.value as PlaygroundCase)}
             >
-              <Icon size={19} aria-hidden />
-              {title}
-              {solved[id] && <Check size={15} aria-label="Solved" />}
-            </button>
-          );
-        })}
-      </nav>
-      {PLAYGROUND_CASES.every((id) => solved[id]) && (
-        <p className="pg-completed" role="status">
-          <Check size={16} /> All three cases solved
-        </p>
-      )}
-      {briefs.error ? (
-        <Unavailable error={briefs.error} onRetry={() => void briefs.refetch()} />
-      ) : !briefs.data ? (
-        <Loading what="the case files" />
-      ) : (
-        briefs.data.map((brief) => (
-          <div key={brief.id} hidden={selected !== brief.id}>
-            <Experiment
-              brief={brief}
-              guided={guided}
-              hasNext={!!next}
-              onRun={(id, done) => setSolved((prev) => ({ ...prev, [id]: done }))}
-              onNext={() => {
-                if (next) select(next);
-              }}
-            />
-          </div>
-        ))
-      )}
-    </div>
+              {PLAYGROUND_CASES.map((c) => (
+                <option key={c} value={c}>
+                  {cases[c].name}
+                  {solved(work[c]?.latest) ? " · solved" : ""}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={14} />
+          </label>
+        </div>
+        {briefs.isError ? (
+          <p className="lab-status" role="alert">
+            The case files couldn’t load.{" "}
+            <button onClick={() => void briefs.refetch()}>Try again</button>
+          </p>
+        ) : !brief ? (
+          <p role="status" className="lab-status">
+            Loading case…
+          </p>
+        ) : (
+          <CaseLesson
+            key={id}
+            brief={brief}
+            state={work[id] ?? fresh()}
+            change={change}
+            allDone={PLAYGROUND_CASES.every((c) => solved(work[c]?.latest))}
+            nextCase={next ? () => select(next) : undefined}
+            onReset={() => setWork((prev) => ({ ...prev, [id]: fresh() }))}
+          />
+        )}
+      </div>
+    </main>
   );
 }
