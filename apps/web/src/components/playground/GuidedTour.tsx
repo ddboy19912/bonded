@@ -56,8 +56,8 @@ export function GuidedTour({
     let mounted = true;
     const tour = driver({
       animate: false,
-      overlayColor: "#18223a",
-      overlayOpacity: 0.55,
+      overlayColor: "black",
+      overlayOpacity: 0.68,
       stagePadding: 7,
       stageRadius: 12,
       overlayClickBehavior: "none",

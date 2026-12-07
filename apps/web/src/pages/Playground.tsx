@@ -456,7 +456,7 @@ export function Playground() {
       <header className="lab-bar">
         <div>
           <Link to="/overview" aria-label="Bonded overview">
-            <img src="/brand/bonded-lockup-primary.svg" alt="Bonded" />
+            <img src="/brand/bonded-lockup-on-dark.svg" alt="Bonded" />
           </Link>
           <i />
           <span>Agent playground</span>
