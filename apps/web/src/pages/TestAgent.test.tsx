@@ -113,9 +113,18 @@ describe("Test your agent", () => {
     wallet.address = undefined;
     show();
     expect(within(current()).getByText(/your email, a passkey or a crypto wallet/)).toBeTruthy();
-    // A finished report to look at before signing in.
-    expect(screen.getByRole("link", { name: /See a sample report/ }).getAttribute("href")).toBe(
+    // Three other ways in: the guide in a new tab, a finished report to look at before signing
+    // in, and onboarding for a public rating.
+    const doors = within(screen.getByRole("navigation", { name: "More ways in" }));
+    const guide = doors.getByRole("link", { name: /Read the guide/ });
+    expect(guide.getAttribute("target")).toBe("_blank");
+    expect(guide.getAttribute("rel")).toBe("noreferrer");
+    expect(guide.textContent).toContain("opens in a new tab");
+    expect(doors.getByRole("link", { name: /See a sample report/ }).getAttribute("href")).toBe(
       "/shared/lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM",
+    );
+    expect(doors.getByRole("link", { name: /Onboard an agent instead/ }).getAttribute("href")).toBe(
+      "/agents/new",
     );
     const modal = openSignIn();
     expect(within(modal).getByRole("button", { name: /Continue with email/ })).toBeTruthy();
