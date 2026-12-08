@@ -209,6 +209,10 @@
     transform: translateY(14px);
   }
 }
+/* The sample report link under the ways in: it arrives just after them. */
+.ov-sample {
+  animation: ov-fade 0.9s ease 0.3s both;
+}
 .ov-path + .ov-path {
   border-top: 1px solid var(--ov-line);
 }

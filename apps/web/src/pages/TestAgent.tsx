@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   useInfiniteQuery,
   useQuery,
@@ -7,7 +7,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
-import { Check, Cpu, Gift, Lock, Scale } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bot, Check, Cpu, FileText, Gift, Lock, Scale } from "lucide-react";
 import { ResponsiveModal } from "../components/responsive-modal";
 import type { RemoteMode } from "@bondedhq/shared";
 import { deployment } from "../config";
@@ -49,7 +49,7 @@ import {
 } from "../lib/troubleshooting";
 import { ProblemText } from "../components/problem";
 import { short, when } from "../lib/format";
-import { DOCS_BYOA } from "../lib/routes";
+import { DOCS_BYOA, SAMPLE_REPORT } from "../lib/routes";
 import {
   CONNECTION_TEXT,
   ConnectStep,
@@ -452,14 +452,7 @@ export function TestAgent() {
           />
         </>
       }
-      actions={
-        <>
-          <a className="more-link" href={DOCS_BYOA}>
-            The guide <span aria-hidden>→</span>
-          </a>
-          <MoreLink to="/agents/new">Onboard an agent instead</MoreLink>
-        </>
-      }
+      actions={<SideDoors />}
     >
       {blockedLine && !p?.ratingId && (
         <Note tone="warn" title={blockedLine}>
@@ -1158,4 +1151,44 @@ function PreviewProblems({
   if (e && !(e instanceof ApiError && e.status === 401))
     return <Unavailable error={e} onRetry={() => void preview.refetch()} />;
   return null;
+}
+
+/**
+ * The other ways out of the page head: the guide (in a new tab), the sample report (no sign-in) and
+ * onboarding for a public rating. Each has its own icon so they read apart at a glance.
+ */
+const SIDE_DOORS = [
+  { text: "Read the guide", href: DOCS_BYOA, Icon: BookOpen },
+  { text: "See a sample report", to: SAMPLE_REPORT, Icon: FileText },
+  { text: "Onboard an agent instead", to: "/agents/new", Icon: Bot },
+] as const;
+
+function SideDoors() {
+  return (
+    <nav aria-label="More ways in" className="flex flex-wrap gap-x-6 gap-y-3">
+      {SIDE_DOORS.map((d) => {
+        const body = (
+          <>
+            <d.Icon aria-hidden className="size-4 shrink-0 text-accent" />
+            {d.text}
+            {"href" in d ? (
+              <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+            ) : (
+              <span aria-hidden>→</span>
+            )}
+          </>
+        );
+        return "href" in d ? (
+          <a key={d.text} className="more-link" href={d.href} target="_blank" rel="noreferrer">
+            {body}
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : (
+          <Link key={d.text} className="more-link" to={d.to}>
+            {body}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
