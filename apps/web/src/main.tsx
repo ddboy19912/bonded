@@ -58,6 +58,11 @@ const router = createBrowserRouter([
       { path: "/agents", element: <Agents /> },
       { path: "/agents/new", element: <NewAgent /> },
       { path: "/agents/test", element: <TestAgent /> },
+      // The Playground loads its editor only when opened, so other pages stay light.
+      {
+        path: "/playground/:lesson?",
+        lazy: async () => ({ Component: (await import("./pages/Playground")).Playground }),
+      },
       { path: "/agents/:id", element: <Agent /> },
       { path: "/vaults", element: <Vaults /> },
       { path: "/vaults/:address", element: <Vault /> },

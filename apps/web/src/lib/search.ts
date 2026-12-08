@@ -58,6 +58,7 @@ export const SEARCH_PAGES: SearchItem[] = (
     ["Test your agent", "/agents/test", "test", ["preview", "rating", "try", "check"]],
     ["Payment gate", "/gate", "gate", ["gate", "payments", "accounts", "x402"]],
     ["Verify a receipt", "/gate/verify", "receipt", ["receipt", "check", "signature"]],
+    ["Playground", "/playground", "playground", ["learn", "lesson", "try", "demo", "sandbox"]],
     [
       "CI and API keys",
       "/developers",

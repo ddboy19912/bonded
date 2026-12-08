@@ -7,7 +7,18 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
-import { ArrowUpRight, BookOpen, Bot, Check, Cpu, FileText, Gift, Lock, Scale } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Bot,
+  Check,
+  Cpu,
+  FileText,
+  Gift,
+  Lock,
+  Scale,
+  SquarePlay,
+} from "lucide-react";
 import { ResponsiveModal } from "../components/responsive-modal";
 import type { RemoteMode } from "@bondedhq/shared";
 import { deployment } from "../config";
@@ -49,7 +60,7 @@ import {
 } from "../lib/troubleshooting";
 import { ProblemText } from "../components/problem";
 import { short, when } from "../lib/format";
-import { DOCS_BYOA, SAMPLE_REPORT } from "../lib/routes";
+import { DOCS_BYOA, PLAYGROUND, SAMPLE_REPORT } from "../lib/routes";
 import {
   CONNECTION_TEXT,
   ConnectStep,
@@ -1154,12 +1165,13 @@ function PreviewProblems({
 }
 
 /**
- * The other ways out of the page head: the guide (in a new tab), the sample report (no sign-in) and
- * onboarding for a public rating. Each has its own icon so they read apart at a glance.
+ * The other ways out of the page head: the guide (in a new tab), the sample report and the
+ * Playground (no sign-in for either) and onboarding for a public rating. Each has its own icon so they read apart at a glance.
  */
 const SIDE_DOORS = [
   { text: "Read the guide", href: DOCS_BYOA, Icon: BookOpen },
   { text: "See a sample report", to: SAMPLE_REPORT, Icon: FileText },
+  { text: "Try the playground", to: PLAYGROUND, Icon: SquarePlay },
   { text: "Onboard an agent instead", to: "/agents/new", Icon: Bot },
 ] as const;
 

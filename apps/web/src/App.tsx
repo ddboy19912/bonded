@@ -19,6 +19,7 @@ import {
   CONTACT_EMAIL,
   DOCS_HOME,
   DOCS_SECURITY,
+  PLAYGROUND,
   PRIVACY,
   TEST_AGENT,
 } from "./lib/routes";
@@ -156,6 +157,7 @@ export function Sidebar() {
           />
           <Item to="/developers" icon={ICONS.ci} label="CI and API keys" />
           <Item to="/gate/verify" icon={ICONS.receipt} label="Verify a receipt" />
+          <Item to={PLAYGROUND} icon={ICONS.playground} label="Playground" />
         </Group>
         <YoursGroup />
         <Group label="Benchmarks">

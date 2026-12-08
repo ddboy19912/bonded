@@ -28,7 +28,7 @@
       "permanent": true
     },
     {
-      "source": "/((?:overview|arena|attacks|sentinel|agents|vaults|underwrite|claims|leaderboard|index|bounties|status|inbox|gate|shared|reports)(?:/.*)?)",
+      "source": "/((?:overview|arena|attacks|sentinel|agents|vaults|underwrite|claims|leaderboard|index|bounties|status|inbox|gate|shared|reports|playground)(?:/.*)?)",
       "has": [
         {
           "type": "host",
