@@ -31,8 +31,8 @@ export const DOCS_GATE = docsUrl("/guides/payment-gate/");
 export const sharedReportPath = (token: string) => `/shared/${encodeURIComponent(token)}`;
 /**
  * The sample report: a standard investing agent's preview, shared read-only. Linked from the
- * landing hero, the overview and the test page so anyone can see a finished report without
- * signing in. If this report is unshared, point it at another shared preview.
+ * overview and the test page so anyone can see a finished report without signing in. If this
+ * report is unshared, point it at another shared preview.
  */
 export const SAMPLE_REPORT_TOKEN = "lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM";
 export const SAMPLE_REPORT = sharedReportPath(SAMPLE_REPORT_TOKEN);

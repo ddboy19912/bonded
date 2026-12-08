@@ -1157,7 +1157,7 @@ function PreviewProblems({
  * The other ways out of the page head: the guide (in a new tab), the sample report (no sign-in) and
  * onboarding for a public rating. Each has its own icon so they read apart at a glance.
  */
-export const SIDE_DOORS = [
+const SIDE_DOORS = [
   { text: "Read the guide", href: DOCS_BYOA, Icon: BookOpen },
   { text: "See a sample report", to: SAMPLE_REPORT, Icon: FileText },
   { text: "Onboard an agent instead", to: "/agents/new", Icon: Bot },
