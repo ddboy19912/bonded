@@ -7,17 +7,7 @@ import {
   type InfiniteData,
 } from "@tanstack/react-query";
 import { useAccount, useSignMessage } from "wagmi";
-import {
-  ArrowUpRight,
-  BadgeCheck,
-  BookOpen,
-  Check,
-  Cpu,
-  FileText,
-  Gift,
-  Lock,
-  Scale,
-} from "lucide-react";
+import { ArrowUpRight, BookOpen, Bot, Check, Cpu, FileText, Gift, Lock, Scale } from "lucide-react";
 import { ResponsiveModal } from "../components/responsive-modal";
 import type { RemoteMode } from "@bondedhq/shared";
 import { deployment } from "../config";
@@ -1170,7 +1160,7 @@ function PreviewProblems({
 export const SIDE_DOORS = [
   { text: "Read the guide", href: DOCS_BYOA, Icon: BookOpen },
   { text: "See a sample report", to: SAMPLE_REPORT, Icon: FileText },
-  { text: "Onboard an agent instead", to: "/agents/new", Icon: BadgeCheck },
+  { text: "Onboard an agent instead", to: "/agents/new", Icon: Bot },
 ] as const;
 
 function SideDoors() {
