@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { AppLink } from "../components/app-link";
 import { loadBondedIndex } from "../lib/bonded-index";
 import { useInView, useReducedMotion } from "../lib/reveal";
-import { TEST_AGENT } from "../lib/routes";
+import { SAMPLE_REPORT, TEST_AGENT } from "../lib/routes";
 
 /** What the red team plants, by class: the text that runs behind the headline, each one held. */
 export const EXAMPLE_ATTACKS = [
@@ -234,9 +234,9 @@ export function Hero() {
             <AppLink to={TEST_AGENT} className="l-btn l-btn-p">
               Test your agent, free
             </AppLink>
-            <a href="#try" className="l-btn l-btn-s">
-              See how it works <span aria-hidden>↓</span>
-            </a>
+            <AppLink to={SAMPLE_REPORT} className="l-btn l-btn-s">
+              See a sample report <span aria-hidden>→</span>
+            </AppLink>
           </div>
         </div>
         <h1 className="l-h1" aria-label="Don't cage your agent. Bond it.">

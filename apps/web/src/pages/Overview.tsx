@@ -20,7 +20,7 @@ import { ago, short, usd } from "../lib/format";
 import { useOwnCounts } from "../lib/own-counts";
 import { PROVIDER_LOGOS } from "../lib/provider-logos";
 import { useSectionStory } from "../lib/reveal";
-import { TEST_AGENT } from "../lib/routes";
+import { SAMPLE_REPORT, TEST_AGENT } from "../lib/routes";
 import { gradeTone } from "../lib/security";
 import { CountUp } from "../components/count-up";
 import { Skeleton, TierBadge } from "../components/ui";
@@ -137,6 +137,9 @@ function Hero() {
           </li>
         ))}
       </ol>
+      <Link to={SAMPLE_REPORT} className="ov-more ov-sample">
+        Just looking? Read a sample report <span aria-hidden>→</span>
+      </Link>
     </section>
   );
 }

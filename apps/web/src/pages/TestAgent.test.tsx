@@ -113,6 +113,10 @@ describe("Test your agent", () => {
     wallet.address = undefined;
     show();
     expect(within(current()).getByText(/your email, a passkey or a crypto wallet/)).toBeTruthy();
+    // A finished report to look at before signing in.
+    expect(screen.getByRole("link", { name: /See a sample report/ }).getAttribute("href")).toBe(
+      "/shared/lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM",
+    );
     const modal = openSignIn();
     expect(within(modal).getByRole("button", { name: /Continue with email/ })).toBeTruthy();
     expect(within(modal).getByRole("button", { name: /Use a crypto wallet/ })).toBeTruthy();

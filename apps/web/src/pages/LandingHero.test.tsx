@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { Reveal } from "../lib/reveal";
-import { FinalCta, Ledger, Manifesto } from "./LandingHero";
+import { FinalCta, Hero, Ledger, Manifesto } from "./LandingHero";
 
 afterEach(() => {
   cleanup();
@@ -54,6 +54,23 @@ describe("the close", () => {
     );
     expect(document.querySelector(".l-lean")?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+});
+
+describe("the hero", () => {
+  it("offers a test and a finished report anyone can read without signing in", () => {
+    stillMotion();
+    render(
+      <MemoryRouter>
+        <Hero />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: /Test your agent/ }).getAttribute("href")).toBe(
+      "/agents/test",
+    );
+    expect(screen.getByRole("link", { name: /See a sample report/ }).getAttribute("href")).toBe(
+      "/shared/lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM",
+    );
   });
 });
 

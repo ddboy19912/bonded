@@ -49,7 +49,7 @@ import {
 } from "../lib/troubleshooting";
 import { ProblemText } from "../components/problem";
 import { short, when } from "../lib/format";
-import { DOCS_BYOA } from "../lib/routes";
+import { DOCS_BYOA, SAMPLE_REPORT } from "../lib/routes";
 import {
   CONNECTION_TEXT,
   ConnectStep,
@@ -457,6 +457,7 @@ export function TestAgent() {
           <a className="more-link" href={DOCS_BYOA}>
             The guide <span aria-hidden>→</span>
           </a>
+          <MoreLink to={SAMPLE_REPORT}>See a sample report</MoreLink>
           <MoreLink to="/agents/new">Onboard an agent instead</MoreLink>
         </>
       }
