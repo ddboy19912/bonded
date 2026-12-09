@@ -9,3 +9,6 @@ contracts/evm/cache
 contracts/solana/target
 contracts/solana/.anchor
 .astro
+
+# Investor deck, copied as-is from the private pitch-deck folder
+apps/web/public/deck/
