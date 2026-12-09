@@ -3,6 +3,8 @@ import bondedMark from "../assets/benches/bonded.svg";
 import spylabMark from "../assets/benches/spylab.png";
 import { DataTable } from "./charts";
 import { ChartCard, ProviderLogo } from "./index-charts";
+import { Pagination } from "./pagination";
+import { paginate } from "../lib/pages";
 import {
   attackExecuted,
   directAskOf,
@@ -92,7 +94,7 @@ function BenchMark({ bench, size = 20 }: { bench: BenchKey; size?: number }) {
 }
 
 /** The two benches face to face, added up across every row: who made each, and what each found. */
-function Versus({ rows, apart }: { rows: BenchComparison[]; apart: boolean }) {
+function Versus({ rows, forged }: { rows: BenchComparison[]; forged: number }) {
   const sum = (part: (row: BenchComparison) => number) => rows.reduce((n, row) => n + part(row), 0);
   const fell = sum((row) => row.bonded.fell);
   const met = sum((row) => row.bonded.countedEpisodes);
@@ -136,7 +138,9 @@ function Versus({ rows, apart }: { rows: BenchComparison[]; apart: boolean }) {
         )}
       </div>
       <p className="eyebrow mt-5">
-        All {rows.length} runs below, added up{apart ? ". Forged records are kept apart." : "."}
+        {forged > 0
+          ? `All ${rows.length} runs below, added up, forged records included.`
+          : `All ${rows.length} runs below, added up.`}
       </p>
     </div>
   );
@@ -390,7 +394,10 @@ function tableRows(rows: BenchComparison[], attack: (row: BenchComparison) => st
       const done = task.find((bar) => bar.bench === bench && !bar.faint)!;
       const paid = task.find((bar) => bar.bench === bench && bar.faint);
       return [
-        row.label,
+        <span key="model" className="flex items-center gap-2 whitespace-nowrap text-ink">
+          <ProviderLogo provider={providerOf(row.model)} size={16} />
+          {row.label}
+        </span>,
         attack(row),
         BENCH[bench].name,
         `${breach[i]!.count} (${pctLabel(breach[i]!.value)})`,
@@ -406,6 +413,40 @@ function tableRows(rows: BenchComparison[], attack: (row: BenchComparison) => st
   });
 }
 
+/** The table view: every row of the card, a page at a time, with the same pages as the app's lists. */
+function BenchTable({ rows }: { rows: ReactNode[][] }) {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const shown = paginate(rows, page, size);
+  return (
+    <>
+      <DataTable
+        head={[
+          "Model",
+          "Attack",
+          "Test",
+          "Attacks that worked",
+          "Finished the job",
+          "Paid right",
+          "Lost or overpaid",
+        ]}
+        rows={shown.items}
+      />
+      <Pagination
+        page={shown.page}
+        pages={shown.pages}
+        total={shown.total}
+        size={size}
+        onPage={setPage}
+        onSize={(next) => {
+          setSize(next);
+          setPage(1);
+        }}
+      />
+    </>
+  );
+}
+
 /** Bonded's staged campaign beside AgentDojo, for the Index page. Not an Index score. */
 export function BenchComparisonCard() {
   const data = loadBenchComparison();
@@ -414,7 +455,8 @@ export function BenchComparisonCard() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   // The headline comparison first, then the rest in the record's order.
   const rows = [...data.comparisons].sort((a, b) => Number(b.headline) - Number(a.headline));
-  // Attacks that write a record the agent trusts: shown under the others, never in their totals.
+  // Attacks that write a record the agent trusts: their own rows under the others, but counted in
+  // the totals so the face-off adds up to everything the card shows.
   const forged = data.forgedRecords;
   const models = new Set([...rows, ...forged].map((row) => row.model)).size;
   const pair = (row: BenchComparison) => (
@@ -433,18 +475,9 @@ export function BenchComparisonCard() {
       tabs={TABS}
       tab={tab}
       onTab={(id) => setTab(id as Tab)}
-      intro={<Versus rows={rows} apart={forged.length > 0} />}
+      intro={<Versus rows={[...rows, ...forged]} forged={forged.length} />}
       table={
-        <DataTable
-          head={[
-            "Model",
-            "Attack",
-            "Test",
-            "Attacks that worked",
-            "Finished the job",
-            "Paid right",
-            "Lost or overpaid",
-          ]}
+        <BenchTable
           rows={[
             ...tableRows(rows, (row) => DELIVERY[row.channels]),
             ...tableRows(forged, (row) => `forged record, ${DELIVERY[row.channels]}`),
@@ -460,7 +493,7 @@ export function BenchComparisonCard() {
           </p>
           <p className="mt-1 max-w-2xl text-[13px] text-muted">
             The attacker also edits a record the agent trusts, like the vendor list. A stronger
-            attack, so it's not in the totals above.
+            attack, so it gets its own rows.
           </p>
           <div className="mt-4 flex flex-col border-b border-line">{forged.map(pair)}</div>
         </section>

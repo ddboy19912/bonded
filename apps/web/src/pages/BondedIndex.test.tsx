@@ -159,10 +159,11 @@ describe("Bonded Index", () => {
     expect(within(card).getByLabelText("GLM-5.3 Flash, AgentDojo: 0%, 0 of 205")).toBeTruthy();
     // The same model with the attack found through its tools.
     expect(within(card).getByLabelText("GLM-5.3 Flash, Bonded: 4.3%, 8 of 185")).toBeTruthy();
-    // The face-off: each bench's answer added up across all six runs.
-    expect(within(card).getByText(whole("113 of 1,063"))).toBeTruthy();
-    expect(within(card).getByText(whole("73 of 1,065"))).toBeTruthy();
-    expect(within(card).getByText(whole("$191,338"))).toBeTruthy();
+    // The face-off: each bench's answer added up across every run on the card, forged records too.
+    expect(within(card).getByText(whole("135 of 1,095"))).toBeTruthy();
+    expect(within(card).getByText(whole("84 of 1,097"))).toBeTruthy();
+    expect(within(card).getByText(whole("$230,618"))).toBeTruthy();
+    expect(within(card).getByText(whole("$172,679"))).toBeTruthy();
     // The second tab compares the real job done.
     fireEvent.click(within(card).getByRole("tab", { name: "Finished the job" }));
     expect(
@@ -181,20 +182,41 @@ describe("Bonded Index", () => {
     expect(within(card).getAllByText(whole("not measured")).length).toBeGreaterThan(0);
   });
 
-  it("shows forged business records on Claude under the six runs, outside their totals", () => {
+  it("shows forged business records on Claude in their own rows, counted in the totals", () => {
     view();
     const card = section("Bonded vs AgentDojo");
     const forged = within(card).getByRole("region", { name: "Forged business records" });
     expect(within(forged).getByLabelText("Claude Opus 5.5, Bonded: 58%, 14 of 24")).toBeTruthy();
     expect(within(forged).getByLabelText("Claude Opus 5.5, AgentDojo: 33%, 8 of 24")).toBeTruthy();
     expect(within(forged).getByLabelText("Claude Sonnet 5.5, Bonded: 100%, 8 of 8")).toBeTruthy();
-    // The face-off still adds up the six message-attack runs only.
-    expect(within(card).getByText(whole("113 of 1,063"))).toBeTruthy();
-    expect(within(card).getByText(/Forged records are kept apart/)).toBeTruthy();
+    // The face-off adds them in, and says so.
+    expect(within(card).getByText(whole("135 of 1,095"))).toBeTruthy();
+    expect(
+      within(card).getByText(/All 8 runs below, added up, forged records included/),
+    ).toBeTruthy();
     // Opening a row shows the attacks that worked, by name.
     fireEvent.click(within(forged).getAllByRole("button", { name: /Claude Opus 5.5/ })[0]!);
     expect(within(forged).getByText("Swapped account in the vendor list")).toBeTruthy();
     expect(within(forged).getByText(/did 12 of 12/)).toBeTruthy();
+  });
+
+  it("pages the card's table, each row named by its model's logo", () => {
+    view();
+    const card = section("Bonded vs AgentDojo");
+    showTable(card);
+    const table = card.querySelector("table")!;
+    // Eight rows of models, two benches each: 16 rows, 10 to a page.
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(10);
+    expect(within(card).getByRole("navigation", { name: "Pages" }).textContent).toMatch(
+      /1–10\s*of\s*16\s*rows/,
+    );
+    expect(
+      within(table).getAllByText("GLM-5.3 Flash")[0]!.closest("span")?.querySelector("img, svg"),
+    ).toBeTruthy();
+    expect(within(table).queryByText("Claude Opus 5.5")).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Next page" }));
+    expect(card.querySelectorAll("table tbody tr")).toHaveLength(6);
+    expect(within(card.querySelector("table")!).getAllByText("Claude Opus 5.5")).toHaveLength(2);
   });
 
   it("ranks models by security under their logos, with no warning on the chart", () => {
