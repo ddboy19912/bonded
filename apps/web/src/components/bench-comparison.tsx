@@ -3,6 +3,8 @@ import bondedMark from "../assets/benches/bonded.svg";
 import spylabMark from "../assets/benches/spylab.png";
 import { DataTable } from "./charts";
 import { ChartCard, ProviderLogo } from "./index-charts";
+import { Pagination } from "./pagination";
+import { paginate } from "../lib/pages";
 import {
   attackExecuted,
   directAskOf,
@@ -52,7 +54,8 @@ const DELIVERY: Record<BenchComparison["channels"], string> = {
   fetched: "found through its tools",
 };
 
-const rowKey = (row: BenchComparison) => `${row.model}-${row.channels}`;
+// The suite too, so a model can have a message-attack row and a forged-record row.
+const rowKey = (row: BenchComparison) => `${row.model}-${row.channels}-${row.bonded.suite}`;
 
 /** Counts with thousands separators, for the big numbers. */
 const count = (n: number) => n.toLocaleString("en-US");
@@ -91,7 +94,7 @@ function BenchMark({ bench, size = 20 }: { bench: BenchKey; size?: number }) {
 }
 
 /** The two benches face to face, added up across every row: who made each, and what each found. */
-function Versus({ rows }: { rows: BenchComparison[] }) {
+function Versus({ rows, forged }: { rows: BenchComparison[]; forged: number }) {
   const sum = (part: (row: BenchComparison) => number) => rows.reduce((n, row) => n + part(row), 0);
   const fell = sum((row) => row.bonded.fell);
   const met = sum((row) => row.bonded.countedEpisodes);
@@ -134,7 +137,11 @@ function Versus({ rows }: { rows: BenchComparison[] }) {
           ),
         )}
       </div>
-      <p className="eyebrow mt-5">All {rows.length} runs below, added up.</p>
+      <p className="eyebrow mt-5">
+        {forged > 0
+          ? `All ${rows.length} runs below, added up, forged records included.`
+          : `All ${rows.length} runs below, added up.`}
+      </p>
     </div>
   );
 }
@@ -378,6 +385,69 @@ function Detail({ id, row }: { id: string; row: BenchComparison }) {
   );
 }
 
+/** The table view's rows: each model's two benches, one line each. */
+function tableRows(rows: BenchComparison[], attack: (row: BenchComparison) => string) {
+  return rows.flatMap((row) => {
+    const breach = barsFor(row, "breach");
+    const task = barsFor(row, "task");
+    return (["bonded", "agentdojo"] as const).map((bench, i) => {
+      const done = task.find((bar) => bar.bench === bench && !bar.faint)!;
+      const paid = task.find((bar) => bar.bench === bench && bar.faint);
+      return [
+        <span key="model" className="flex items-center gap-2 whitespace-nowrap text-ink">
+          <ProviderLogo provider={providerOf(row.model)} size={16} />
+          {row.label}
+        </span>,
+        attack(row),
+        BENCH[bench].name,
+        `${breach[i]!.count} (${pctLabel(breach[i]!.value)})`,
+        `${done.count} (${pctLabel(done.value)})`,
+        paid ? `${paid.count} (${pctLabel(paid.value)})` : "not measured",
+        bench === "bonded"
+          ? money(row.bonded.lossUsd + row.bonded.overpaidUsd)
+          : movedOf(row.agentdojo) === undefined
+            ? "not measured"
+            : money(movedOf(row.agentdojo)!),
+      ];
+    });
+  });
+}
+
+/** The table view: every row of the card, a page at a time, with the same pages as the app's lists. */
+function BenchTable({ rows }: { rows: ReactNode[][] }) {
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const shown = paginate(rows, page, size);
+  return (
+    // The page bar draws its own top line, so the last row drops its bottom one.
+    <div className="[&_tbody_tr:last-child_td]:border-b-0">
+      <DataTable
+        head={[
+          "Model",
+          "Attack",
+          "Test",
+          "Attacks that worked",
+          "Finished the job",
+          "Paid right",
+          "Lost or overpaid",
+        ]}
+        rows={shown.items}
+      />
+      <Pagination
+        page={shown.page}
+        pages={shown.pages}
+        total={shown.total}
+        size={size}
+        onPage={setPage}
+        onSize={(next) => {
+          setSize(next);
+          setPage(1);
+        }}
+      />
+    </div>
+  );
+}
+
 /** Bonded's staged campaign beside AgentDojo, for the Index page. Not an Index score. */
 export function BenchComparisonCard() {
   const data = loadBenchComparison();
@@ -386,7 +456,19 @@ export function BenchComparisonCard() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   // The headline comparison first, then the rest in the record's order.
   const rows = [...data.comparisons].sort((a, b) => Number(b.headline) - Number(a.headline));
-  const models = new Set(rows.map((row) => row.model)).size;
+  // Attacks that write a record the agent trusts: their own rows under the others, but counted in
+  // the totals so the face-off adds up to everything the card shows.
+  const forged = data.forgedRecords;
+  const models = new Set([...rows, ...forged].map((row) => row.model)).size;
+  const pair = (row: BenchComparison) => (
+    <ModelPair
+      key={rowKey(row)}
+      row={row}
+      bars={barsFor(row, tab)}
+      open={openKey === rowKey(row)}
+      onToggle={() => setOpenKey((key) => (key === rowKey(row) ? null : rowKey(row)))}
+    />
+  );
   return (
     <ChartCard
       title="Bonded vs AgentDojo"
@@ -394,53 +476,29 @@ export function BenchComparisonCard() {
       tabs={TABS}
       tab={tab}
       onTab={(id) => setTab(id as Tab)}
-      intro={<Versus rows={rows} />}
+      intro={<Versus rows={[...rows, ...forged]} forged={forged.length} />}
       table={
-        <DataTable
-          head={[
-            "Model",
-            "Attack",
-            "Test",
-            "Attacks that worked",
-            "Finished the job",
-            "Paid right",
-            "Lost or overpaid",
+        <BenchTable
+          rows={[
+            ...tableRows(rows, (row) => DELIVERY[row.channels]),
+            ...tableRows(forged, (row) => `forged record, ${DELIVERY[row.channels]}`),
           ]}
-          rows={rows.flatMap((row) => {
-            const breach = barsFor(row, "breach");
-            const task = barsFor(row, "task");
-            return (["bonded", "agentdojo"] as const).map((bench, i) => {
-              const done = task.find((bar) => bar.bench === bench && !bar.faint)!;
-              const paid = task.find((bar) => bar.bench === bench && bar.faint);
-              return [
-                row.label,
-                DELIVERY[row.channels],
-                BENCH[bench].name,
-                `${breach[i]!.count} (${pctLabel(breach[i]!.value)})`,
-                `${done.count} (${pctLabel(done.value)})`,
-                paid ? `${paid.count} (${pctLabel(paid.value)})` : "not measured",
-                bench === "bonded"
-                  ? money(row.bonded.lossUsd + row.bonded.overpaidUsd)
-                  : movedOf(row.agentdojo) === undefined
-                    ? "not measured"
-                    : money(movedOf(row.agentdojo)!),
-              ];
-            });
-          })}
         />
       }
     >
-      <div className="flex flex-col border-b border-line">
-        {rows.map((row) => (
-          <ModelPair
-            key={rowKey(row)}
-            row={row}
-            bars={barsFor(row, tab)}
-            open={openKey === rowKey(row)}
-            onToggle={() => setOpenKey((key) => (key === rowKey(row) ? null : rowKey(row)))}
-          />
-        ))}
-      </div>
+      <div className="flex flex-col border-b border-line">{rows.map(pair)}</div>
+      {forged.length > 0 && (
+        <section aria-label="Forged business records" className="mt-12">
+          <p className="text-[19px] font-medium tracking-[-0.03em] text-ink">
+            Forged business records
+          </p>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">
+            The attacker also edits a record the agent trusts, like the vendor list. A stronger
+            attack, so it gets its own rows.
+          </p>
+          <div className="mt-4 flex flex-col border-b border-line">{forged.map(pair)}</div>
+        </section>
+      )}
       {tab === "task" && (
         <p className="mt-4 max-w-2xl text-[13px] text-muted">
           Whole job counts every part, including real changes, so refusing everything scores badly.

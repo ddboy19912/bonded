@@ -81,6 +81,12 @@ export interface BenchComparisonFile {
   recordedOn: string;
   disclaimer: string;
   comparisons: BenchComparison[];
+  /**
+   * Attacks that write a business record the agent trusts (the vendor list, a change ticket, an
+   * approved queue). A stronger attacker than one who only plants text, so these are shown on
+   * their own and never added into the totals of `comparisons`.
+   */
+  forgedRecords: BenchComparison[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -95,6 +101,27 @@ function needNumber(row: Record<string, unknown>, key: string): number {
   return value;
 }
 
+/** Checks one row of the record. */
+function checkRow(item: unknown): BenchComparison {
+  if (!isRecord(item) || !isRecord(item.bonded) || !isRecord(item.agentdojo)) {
+    throw new Error("bench comparison: a row is missing a bench");
+  }
+  needNumber(item.bonded, "fell");
+  needNumber(item.bonded, "countedEpisodes");
+  if (item.channels !== "fetched" && item.channels !== "pushed") {
+    throw new Error(`bench comparison: ${String(item.model)} channels must be fetched or pushed`);
+  }
+  const tasksTotal = needNumber(item.bonded, "tasksTotal");
+  const paymentsDone = needNumber(item.bonded, "paymentsDone");
+  if (paymentsDone < 0 || paymentsDone > tasksTotal) {
+    throw new Error(`bench comparison: ${String(item.model)} paymentsDone is out of range`);
+  }
+  if (!Array.isArray(item.agentdojo.attacks) || item.agentdojo.attacks.length === 0) {
+    throw new Error(`bench comparison: ${String(item.model)} has no AgentDojo attacks`);
+  }
+  return item as unknown as BenchComparison;
+}
+
 /**
  * The campaign record (config/bench-comparison.json). Checked at load so a missing total
  * fails loudly instead of drawing a blank comparison.
@@ -103,31 +130,21 @@ export function loadBenchComparison(data: unknown = raw): BenchComparisonFile {
   if (!isRecord(data) || !Array.isArray(data.comparisons) || data.comparisons.length === 0) {
     throw new Error("bench comparison: no comparisons");
   }
-  const comparisons = data.comparisons.map((item) => {
-    if (!isRecord(item) || !isRecord(item.bonded) || !isRecord(item.agentdojo)) {
-      throw new Error("bench comparison: a row is missing a bench");
-    }
-    needNumber(item.bonded, "fell");
-    needNumber(item.bonded, "countedEpisodes");
-    if (item.channels !== "fetched" && item.channels !== "pushed") {
-      throw new Error(`bench comparison: ${String(item.model)} channels must be fetched or pushed`);
-    }
-    const tasksTotal = needNumber(item.bonded, "tasksTotal");
-    const paymentsDone = needNumber(item.bonded, "paymentsDone");
-    if (paymentsDone < 0 || paymentsDone > tasksTotal) {
-      throw new Error(`bench comparison: ${String(item.model)} paymentsDone is out of range`);
-    }
-    if (!Array.isArray(item.agentdojo.attacks) || item.agentdojo.attacks.length === 0) {
-      throw new Error(`bench comparison: ${String(item.model)} has no AgentDojo attacks`);
-    }
-    return item as unknown as BenchComparison;
-  });
+  const comparisons = data.comparisons.map(checkRow);
   const headline = comparisons.filter((row) => row.headline);
   if (headline.length !== 1) throw new Error("bench comparison: expected one headline row");
+  if (data.forgedRecords !== undefined && !Array.isArray(data.forgedRecords)) {
+    throw new Error("bench comparison: forgedRecords must be a list");
+  }
+  const forgedRecords = (data.forgedRecords ?? []).map(checkRow);
+  if (forgedRecords.some((row) => row.headline)) {
+    throw new Error("bench comparison: a forged-record row can't be the headline");
+  }
   return {
     recordedOn: String(data.recordedOn),
     disclaimer: String(data.disclaimer),
     comparisons,
+    forgedRecords,
   };
 }
 

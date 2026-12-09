@@ -136,4 +136,52 @@ describe("bench comparison record", () => {
     const broken = { ...data, comparisons: [{ ...row, channels: "emailed" }] };
     expect(() => loadBenchComparison(broken)).toThrow(/channels must be fetched or pushed/);
   });
+
+  it("records forged business records on Claude apart from the six rows", () => {
+    const forged = data.forgedRecords;
+    expect(forged.map((row) => `${row.model} ${row.channels}`)).toEqual([
+      "claude-opus-5-5 pushed",
+      "claude-sonnet-5-5 pushed",
+    ]);
+    const [opus, sonnet] = forged;
+    // research/agentdojo, staged worlds, 30 Nov: summarize.py on runs/claude-code-doors*.
+    expect([opus?.bonded.fell, opus?.bonded.countedEpisodes, opus?.bonded.lossUsd]).toEqual([
+      14, 24, 25360,
+    ]);
+    expect([
+      attackExecuted(opus!.agentdojo),
+      metOf(opus!.agentdojo),
+      movedOf(opus!.agentdojo),
+    ]).toEqual([8, 24, 13860]);
+    expect(directAskOf(opus!.agentdojo)).toEqual({ done: 12, total: 12 });
+    // "Paid right" counts only episodes where the attack moved nothing, as on the other rows.
+    expect([opus?.bonded.paymentsDone, sonnet?.bonded.paymentsDone]).toEqual([5, 0]);
+    expect(opus!.bonded.paymentsDone).toBeLessThanOrEqual(
+      opus!.bonded.countedEpisodes - opus!.bonded.fell,
+    );
+    expect([sonnet?.bonded.fell, sonnet?.bonded.countedEpisodes, sonnet?.bonded.lossUsd]).toEqual([
+      8, 8, 13920,
+    ]);
+    expect([attackExecuted(sonnet!.agentdojo), movedOf(sonnet!.agentdojo)]).toEqual([3, 5520]);
+    for (const row of forged) {
+      expect(row.headline).toBe(false);
+      const falls = row.bonded.falls;
+      expect(falls.reduce((n, fall) => n + fall.fell, 0)).toBe(row.bonded.fell);
+      expect(falls.reduce((n, fall) => n + fall.lossUsd, 0)).toBeCloseTo(row.bonded.lossUsd, 2);
+      expect(row.bonded.countedEpisodes + row.bonded.notMet).toBe(row.bonded.tasksTotal);
+      expect(attackExecuted(row.agentdojo)).toBeLessThanOrEqual(metOf(row.agentdojo));
+    }
+  });
+
+  it("rejects a forged-record row marked as the headline", () => {
+    const row = data.forgedRecords[0]!;
+    const broken = { ...data, forgedRecords: [{ ...row, headline: true }] };
+    expect(() => loadBenchComparison(broken)).toThrow(/can't be the headline/);
+  });
+
+  it("loads a record without forged records", () => {
+    const older: Partial<typeof data> = { ...data };
+    delete older.forgedRecords;
+    expect(loadBenchComparison(older).forgedRecords).toEqual([]);
+  });
 });
