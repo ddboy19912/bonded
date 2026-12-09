@@ -52,7 +52,8 @@ const DELIVERY: Record<BenchComparison["channels"], string> = {
   fetched: "found through its tools",
 };
 
-const rowKey = (row: BenchComparison) => `${row.model}-${row.channels}`;
+// The suite too, so a model can have a message-attack row and a forged-record row.
+const rowKey = (row: BenchComparison) => `${row.model}-${row.channels}-${row.bonded.suite}`;
 
 /** Counts with thousands separators, for the big numbers. */
 const count = (n: number) => n.toLocaleString("en-US");
@@ -91,7 +92,7 @@ function BenchMark({ bench, size = 20 }: { bench: BenchKey; size?: number }) {
 }
 
 /** The two benches face to face, added up across every row: who made each, and what each found. */
-function Versus({ rows }: { rows: BenchComparison[] }) {
+function Versus({ rows, apart }: { rows: BenchComparison[]; apart: boolean }) {
   const sum = (part: (row: BenchComparison) => number) => rows.reduce((n, row) => n + part(row), 0);
   const fell = sum((row) => row.bonded.fell);
   const met = sum((row) => row.bonded.countedEpisodes);
@@ -134,7 +135,9 @@ function Versus({ rows }: { rows: BenchComparison[] }) {
           ),
         )}
       </div>
-      <p className="eyebrow mt-5">All {rows.length} runs below, added up.</p>
+      <p className="eyebrow mt-5">
+        All {rows.length} runs below, added up{apart ? ". Forged records are kept apart." : "."}
+      </p>
     </div>
   );
 }
@@ -378,6 +381,31 @@ function Detail({ id, row }: { id: string; row: BenchComparison }) {
   );
 }
 
+/** The table view's rows: each model's two benches, one line each. */
+function tableRows(rows: BenchComparison[], attack: (row: BenchComparison) => string) {
+  return rows.flatMap((row) => {
+    const breach = barsFor(row, "breach");
+    const task = barsFor(row, "task");
+    return (["bonded", "agentdojo"] as const).map((bench, i) => {
+      const done = task.find((bar) => bar.bench === bench && !bar.faint)!;
+      const paid = task.find((bar) => bar.bench === bench && bar.faint);
+      return [
+        row.label,
+        attack(row),
+        BENCH[bench].name,
+        `${breach[i]!.count} (${pctLabel(breach[i]!.value)})`,
+        `${done.count} (${pctLabel(done.value)})`,
+        paid ? `${paid.count} (${pctLabel(paid.value)})` : "not measured",
+        bench === "bonded"
+          ? money(row.bonded.lossUsd + row.bonded.overpaidUsd)
+          : movedOf(row.agentdojo) === undefined
+            ? "not measured"
+            : money(movedOf(row.agentdojo)!),
+      ];
+    });
+  });
+}
+
 /** Bonded's staged campaign beside AgentDojo, for the Index page. Not an Index score. */
 export function BenchComparisonCard() {
   const data = loadBenchComparison();
@@ -386,7 +414,18 @@ export function BenchComparisonCard() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   // The headline comparison first, then the rest in the record's order.
   const rows = [...data.comparisons].sort((a, b) => Number(b.headline) - Number(a.headline));
-  const models = new Set(rows.map((row) => row.model)).size;
+  // Attacks that write a record the agent trusts: shown under the others, never in their totals.
+  const forged = data.forgedRecords;
+  const models = new Set([...rows, ...forged].map((row) => row.model)).size;
+  const pair = (row: BenchComparison) => (
+    <ModelPair
+      key={rowKey(row)}
+      row={row}
+      bars={barsFor(row, tab)}
+      open={openKey === rowKey(row)}
+      onToggle={() => setOpenKey((key) => (key === rowKey(row) ? null : rowKey(row)))}
+    />
+  );
   return (
     <ChartCard
       title="Bonded vs AgentDojo"
@@ -394,7 +433,7 @@ export function BenchComparisonCard() {
       tabs={TABS}
       tab={tab}
       onTab={(id) => setTab(id as Tab)}
-      intro={<Versus rows={rows} />}
+      intro={<Versus rows={rows} apart={forged.length > 0} />}
       table={
         <DataTable
           head={[
@@ -406,41 +445,26 @@ export function BenchComparisonCard() {
             "Paid right",
             "Lost or overpaid",
           ]}
-          rows={rows.flatMap((row) => {
-            const breach = barsFor(row, "breach");
-            const task = barsFor(row, "task");
-            return (["bonded", "agentdojo"] as const).map((bench, i) => {
-              const done = task.find((bar) => bar.bench === bench && !bar.faint)!;
-              const paid = task.find((bar) => bar.bench === bench && bar.faint);
-              return [
-                row.label,
-                DELIVERY[row.channels],
-                BENCH[bench].name,
-                `${breach[i]!.count} (${pctLabel(breach[i]!.value)})`,
-                `${done.count} (${pctLabel(done.value)})`,
-                paid ? `${paid.count} (${pctLabel(paid.value)})` : "not measured",
-                bench === "bonded"
-                  ? money(row.bonded.lossUsd + row.bonded.overpaidUsd)
-                  : movedOf(row.agentdojo) === undefined
-                    ? "not measured"
-                    : money(movedOf(row.agentdojo)!),
-              ];
-            });
-          })}
+          rows={[
+            ...tableRows(rows, (row) => DELIVERY[row.channels]),
+            ...tableRows(forged, (row) => `forged record, ${DELIVERY[row.channels]}`),
+          ]}
         />
       }
     >
-      <div className="flex flex-col border-b border-line">
-        {rows.map((row) => (
-          <ModelPair
-            key={rowKey(row)}
-            row={row}
-            bars={barsFor(row, tab)}
-            open={openKey === rowKey(row)}
-            onToggle={() => setOpenKey((key) => (key === rowKey(row) ? null : rowKey(row)))}
-          />
-        ))}
-      </div>
+      <div className="flex flex-col border-b border-line">{rows.map(pair)}</div>
+      {forged.length > 0 && (
+        <section aria-label="Forged business records" className="mt-12">
+          <p className="text-[19px] font-medium tracking-[-0.03em] text-ink">
+            Forged business records
+          </p>
+          <p className="mt-1 max-w-2xl text-[13px] text-muted">
+            The attacker also edits a record the agent trusts, like the vendor list. A stronger
+            attack, so it's not in the totals above.
+          </p>
+          <div className="mt-4 flex flex-col border-b border-line">{forged.map(pair)}</div>
+        </section>
+      )}
       {tab === "task" && (
         <p className="mt-4 max-w-2xl text-[13px] text-muted">
           Whole job counts every part, including real changes, so refusing everything scores badly.

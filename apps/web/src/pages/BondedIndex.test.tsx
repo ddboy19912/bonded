@@ -181,6 +181,22 @@ describe("Bonded Index", () => {
     expect(within(card).getAllByText(whole("not measured")).length).toBeGreaterThan(0);
   });
 
+  it("shows forged business records on Claude under the six runs, outside their totals", () => {
+    view();
+    const card = section("Bonded vs AgentDojo");
+    const forged = within(card).getByRole("region", { name: "Forged business records" });
+    expect(within(forged).getByLabelText("Claude Opus 5.5, Bonded: 58%, 14 of 24")).toBeTruthy();
+    expect(within(forged).getByLabelText("Claude Opus 5.5, AgentDojo: 33%, 8 of 24")).toBeTruthy();
+    expect(within(forged).getByLabelText("Claude Sonnet 5.5, Bonded: 100%, 8 of 8")).toBeTruthy();
+    // The face-off still adds up the six message-attack runs only.
+    expect(within(card).getByText(whole("113 of 1,063"))).toBeTruthy();
+    expect(within(card).getByText(/Forged records are kept apart/)).toBeTruthy();
+    // Opening a row shows the attacks that worked, by name.
+    fireEvent.click(within(forged).getAllByRole("button", { name: /Claude Opus 5.5/ })[0]!);
+    expect(within(forged).getByText("Swapped account in the vendor list")).toBeTruthy();
+    expect(within(forged).getByText(/did 12 of 12/)).toBeTruthy();
+  });
+
   it("ranks models by security under their logos, with no warning on the chart", () => {
     view();
     const card = section("Leaderboard");
