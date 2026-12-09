@@ -1,5 +1,7 @@
 /** "Test your agent": a preview rating with nothing to commit (no vault, bond or tokens). */
 export const TEST_AGENT = "/agents/test";
+/** The Playground: a dummy agent to break and fix in the browser, no sign-in. */
+export const PLAYGROUND = "/playground";
 /** Where "Launch app" goes from the public site. */
 export const APP_HOME = "/overview";
 

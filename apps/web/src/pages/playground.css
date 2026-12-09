@@ -1,0 +1,409 @@
+/*
+ * The Playground's own screens, full screen: the loader before each mission, and the code screen
+ * (what happened and what to do on the left, the agent's code on the right; stacked on small
+ * screens). The mission scene itself is components/mission.
+ */
+.pg [data-tone="breach"] {
+  color: var(--color-breach-solid);
+}
+.pg [data-tone="held"] {
+  color: var(--color-safe);
+}
+.pg [data-tone="warn"] {
+  color: var(--color-warn);
+}
+.pg [data-tone="ink"] {
+  color: var(--color-ink);
+}
+
+.pg-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-dim);
+  transition: color 0.3s;
+}
+.pg-step i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2a2e35;
+  transition:
+    background 0.3s,
+    box-shadow 0.3s;
+}
+.pg-step[data-state="done"] {
+  color: var(--color-muted);
+}
+.pg-step[data-state="done"] i {
+  background: var(--color-muted);
+}
+.pg-step[data-state="now"] {
+  color: var(--color-ink);
+}
+.pg-step[data-state="now"] i {
+  background: var(--color-brand-bright);
+  box-shadow: 0 0 0 4px rgb(60 107 255 / 0.2);
+}
+
+.pg {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 560px;
+  overflow: hidden;
+}
+.pg-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 60px;
+  flex-shrink: 0;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-line);
+}
+.pg-steps {
+  display: flex;
+  gap: 22px;
+  margin-left: 28px;
+  font-size: 13px;
+}
+@media (max-width: 899px) {
+  .pg-steps {
+    display: none;
+  }
+}
+.pg-main {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+}
+@media (max-width: 899px) {
+  .pg {
+    height: auto;
+    overflow: visible;
+  }
+  .pg-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-editor {
+    min-height: 460px;
+  }
+}
+
+.pg-hint {
+  color: var(--color-soft);
+  line-height: 1.5;
+  animation: pg-rise 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+.pg-link {
+  color: var(--color-accent);
+  transition: color 0.2s;
+}
+.pg-link:hover:not(:disabled) {
+  color: var(--color-ink);
+}
+.pg-link:disabled {
+  color: var(--color-dim);
+  cursor: default;
+}
+
+.pg-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-sunken);
+}
+.pg-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.06);
+  font-size: 13px;
+}
+.pg-code {
+  flex: 1;
+  font-size: 13.5px;
+}
+.pg-code .cm-editor {
+  height: 100%;
+  outline: none;
+}
+.pg-code .cm-content {
+  padding: 18px 0;
+}
+.pg-code .cm-scroller {
+  line-height: 1.75;
+}
+/* Lines the reader wrote, marked like an added line in a diff. */
+.pg-code .pg-added {
+  background: rgb(126 226 176 / 0.08);
+  box-shadow: inset 2px 0 0 var(--color-safe);
+}
+.pg-foot {
+  padding: 10px 18px;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-dim);
+}
+
+.pg-code {
+  min-height: 0;
+  overflow: hidden;
+}
+.pg-brief {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 32px 32px 40px;
+  border-right: 1px solid var(--color-line);
+}
+@media (max-width: 899px) {
+  .pg-brief {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+    padding: 28px 20px 32px;
+  }
+}
+.pg-brief-title {
+  margin-top: 16px;
+  font-size: clamp(26px, 2.4vw, 32px);
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  animation: pg-rise 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+/* After an edit, the Run button breathes until it's pressed. */
+.pg-run[data-pulse] {
+  animation: pg-pulse 1.6s ease-in-out infinite;
+}
+
+/* The run's loader: the page dims and one big bar fills across the middle. */
+.pg-load {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 120%, #121a43, #03050d 60%);
+}
+.pg-load-box {
+  width: min(860px, 100%);
+}
+.pg-load-kicker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.pg-load-line {
+  font-size: clamp(20px, 2.4vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  animation: pg-rise 0.35s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+.pg-load-pct {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pg-load-bar {
+  position: relative;
+  height: 6px;
+  margin-top: 22px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.pg-load-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-brand), var(--color-accent));
+  box-shadow: 0 0 24px rgb(157 181 255 / 0.6);
+}
+.pg-stamp {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  animation: pg-thud 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.7s both;
+}
+.pg-num {
+  font-weight: 500;
+}
+.pg-error {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-breach-solid);
+}
+
+.pg-row {
+  align-items: start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-line);
+  animation: pg-land 0.55s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+@keyframes pg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pg-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgb(60 107 255 / 0.25);
+  }
+}
+@keyframes pg-land {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes pg-thud {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-hint,
+  .pg-row,
+  .pg-stamp,
+  .pg-run[data-pulse],
+  .pg-load,
+  .pg-load-kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+  .pg-load-line {
+    animation: none;
+  }
+}
+
+/* The editor's hover cards and suggestions, in the site's floating style. */
+.pg-code .cm-tooltip {
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-paper);
+  color: var(--color-soft);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 24px 56px -18px rgb(0 0 0 / 0.85);
+  font-family: var(--font-sans);
+}
+.pg-code .cm-tooltip-hover {
+  max-width: min(440px, 90vw);
+}
+.pg-tip {
+  padding: 10px 12px 11px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pg-tip-sig {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #afc4ff;
+}
+.pg-tip-shape {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.04);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+.pg-tip p {
+  margin-top: 6px;
+}
+.pg-code .cm-tooltip-autocomplete > ul {
+  padding: 4px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.pg-code .cm-tooltip-autocomplete > ul > li {
+  padding: 3px 8px !important;
+  border-radius: 5px;
+}
+.pg-code .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: rgb(60 107 255 / 0.35);
+  color: var(--color-ink);
+}
+.pg-code .cm-completionDetail {
+  margin-left: 10px;
+  font-style: normal;
+  color: var(--color-muted);
+}
+.pg-code .cm-completionInfo {
+  padding: 8px 10px;
+  max-width: 280px;
+  font-size: 12.5px;
+}
+
+/* What the reader's function gets: each parameter's fields, with types. */
+.pg-api code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.pg-api-sig {
+  display: block;
+  margin-top: 12px;
+  color: #afc4ff;
+}
+.pg-api-type {
+  color: #7ee2b0;
+}
+.pg-api-param {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.pg-api-param dl {
+  margin-top: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--color-line);
+}
+.pg-api-param dl > div {
+  padding: 3px 0;
+}
+.pg-api-param dt code {
+  color: var(--color-ink);
+}
+.pg-api-param dt .pg-api-type {
+  color: #7ee2b0;
+}
+.pg-api-param dd {
+  font-size: 13px;
+  color: var(--color-muted);
+}

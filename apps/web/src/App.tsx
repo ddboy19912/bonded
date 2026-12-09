@@ -19,6 +19,7 @@ import {
   CONTACT_EMAIL,
   DOCS_HOME,
   DOCS_SECURITY,
+  PLAYGROUND,
   PRIVACY,
   TEST_AGENT,
 } from "./lib/routes";
@@ -156,6 +157,7 @@ export function Sidebar() {
           />
           <Item to="/developers" icon={ICONS.ci} label="CI and API keys" />
           <Item to="/gate/verify" icon={ICONS.receipt} label="Verify a receipt" />
+          <Item to={PLAYGROUND} icon={ICONS.playground} label="Playground" />
         </Group>
         <YoursGroup />
         <Group label="Benchmarks">
@@ -217,6 +219,17 @@ function useNewPageAtTop() {
   useEffect(() => {
     if (!hash) window.scrollTo(0, 0);
   }, [pathname]);
+}
+
+/** An app page that fills the screen on its own, without the sidebar (the Playground). */
+export function BareAppLayout() {
+  const { pathname, search, hash } = useLocation();
+  useNewPageAtTop();
+  if (onSiteHost()) {
+    window.location.replace(`${APP_ORIGIN}${pathname}${search}${hash}`);
+    return null;
+  }
+  return <Outlet />;
 }
 
 /** The signed-in app: a sidebar on wide screens, a drawer on phones, and a top bar with the wallet. */

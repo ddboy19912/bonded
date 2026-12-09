@@ -327,6 +327,31 @@
   }
 }
 
+/* A stock's logo on a white chip (components/stock-logo), and a ticker with its logo in front. */
+@layer components {
+  .stock-logo {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    border-radius: 999px;
+    background: #fff;
+    color: #0b0d14;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .stock-logo img {
+    width: 62%;
+    height: 62%;
+    object-fit: contain;
+  }
+  .ticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    white-space: nowrap;
+  }
+}
+
 /*
  * Floating surfaces, in the landing page's style (its map tooltip): the page's own black, a thin
  * white ring instead of a grey box, round corners, and a soft shadow only to lift it off what it

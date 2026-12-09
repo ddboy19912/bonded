@@ -5,7 +5,7 @@ import { createTheme } from "@uiw/codemirror-themes";
 import { tags as t } from "@lezer/highlight";
 
 /** The Aurora palette for code: keys in brand blue, strings warm, numbers green. */
-const aurora = createTheme({
+export const aurora = createTheme({
   theme: "dark",
   settings: {
     background: "transparent",

@@ -1,0 +1,691 @@
+/*
+ * The mission scene: a pixel-art film, letterboxed, scaled up with hard edges under faint
+ * scanlines. Text sits on top in the app's type, so it stays sharp and readable.
+ */
+.ms {
+  cursor: pointer;
+  user-select: none;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #000;
+  font-family: var(--font-mono);
+}
+.ms[data-done] {
+  cursor: default;
+}
+.ms [data-tone="breach"] {
+  color: var(--color-breach-solid);
+}
+.ms [data-tone="held"] {
+  color: var(--color-safe);
+}
+.ms [data-tone="warn"] {
+  color: var(--color-warn);
+}
+
+/* The letterbox bars, with the HUD in the top one and the controls in the bottom one. */
+.ms-bar {
+  flex: none;
+  height: clamp(44px, 9vh, 84px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px;
+  background: #000;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ms-hud {
+  color: var(--color-soft);
+}
+.ms-chapter {
+  color: var(--color-muted);
+}
+.ms-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-soft);
+}
+.ms-icon:hover {
+  color: var(--color-ink);
+}
+.ms-foot {
+  font-size: 12px;
+  color: rgb(201 204 211 / 0.6);
+}
+.ms-skip {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+.ms-skip:hover {
+  color: var(--color-ink);
+}
+
+.ms-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.ms-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.ms-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, rgb(0 0 0 / 0.4));
+}
+
+/* Cards: the cold open, the title, "Meanwhile.", a place and time, the clapperboard. Each fades
+   in and out over its own length. */
+.ms-card {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: ms-card var(--len) ease both;
+}
+.ms-cold {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 10%;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: clamp(20px, 2.6vw, 30px);
+  line-height: 1.4;
+  color: #f6f1e4;
+}
+.ms-title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+.ms-title-word {
+  font-size: clamp(44px, 8vw, 104px);
+  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff3dc;
+  text-shadow:
+    0 5px 0 #2a1238,
+    0 0 48px rgb(255 160 120 / 0.55);
+}
+.ms-title-sub {
+  margin-top: 16px;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgb(255 243 220 / 0.75);
+  text-shadow: 0 2px 0 #000;
+}
+.ms-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14%;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-style: italic;
+  font-size: clamp(22px, 2.4vw, 30px);
+  color: #f6f1e4;
+  text-shadow: 0 2px 0 #000;
+}
+.ms-place {
+  position: absolute;
+  left: 28px;
+  bottom: 24px;
+  padding-left: 14px;
+  border-left: 2px solid var(--color-accent);
+  text-shadow: 0 2px 0 #000;
+  animation: ms-slide 0.6s ease both;
+}
+.ms-place-time {
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 700;
+  color: #fff3dc;
+}
+.ms-place-where {
+  margin-top: 2px;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-soft);
+}
+.ms-take {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(380px, 80%);
+  translate: -50% -50%;
+}
+.ms-take-board {
+  padding: 22px 26px 24px;
+  background: #111;
+  border: 2px solid #f6f1e4;
+}
+/* The rewind before a later take: a tape deck's REWIND, and the night's clock winding back. */
+.ms-card[data-kind="rewind"] {
+  animation: none;
+}
+.ms-rewind {
+  position: absolute;
+  top: 18px;
+  left: 24px;
+  font-family: var(--font-mono);
+  color: #f6f1e4;
+  text-shadow:
+    2px 0 0 rgb(255 92 58 / 0.7),
+    -2px 0 0 rgb(94 224 208 / 0.7);
+}
+.ms-rewind-word {
+  font-size: clamp(22px, 2.6vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  animation: ms-blink 0.8s steps(2) infinite;
+}
+.ms-rewind-clock {
+  margin-top: 6px;
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ms-take-word {
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #f6f1e4;
+}
+.ms-take-sub {
+  margin-top: 10px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* The orders: what the agent was told, pinned top left once it's been said. */
+.ms-orders {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  max-width: min(300px, 46vw);
+  padding: 10px 14px 12px;
+  border-left: 2px solid var(--color-accent);
+  background: rgb(3 5 13 / 0.72);
+  font-size: 12px;
+  line-height: 1.35;
+  animation: ms-slide 0.5s ease both;
+}
+.ms-orders-head {
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.ms-orders dl > div {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 8px;
+  padding: 1px 0;
+}
+.ms-orders dt {
+  color: var(--color-muted);
+}
+.ms-orders dd {
+  color: var(--color-ink);
+}
+.ms-orders-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.ms-orders [data-flash] {
+  animation: ms-flash 0.6s steps(2) 4;
+}
+.ms-orders [data-flash] dd {
+  color: var(--color-safe);
+}
+
+/*
+ * Speech bubbles: paper-white with a hard pixel border and a tail that points at the speaker. The
+ * scene moves them every frame; the name on top says who's talking.
+ */
+.ms-bubble {
+  --tail: 50%;
+  position: absolute;
+  z-index: 2;
+  max-width: min(340px, calc(100vw - 32px));
+  min-width: 140px;
+  padding: 10px 14px 12px;
+  transform: translate(-50%, -100%);
+  background: #f6f1e4;
+  color: #1a1626;
+  box-shadow:
+    0 0 0 2px #1a1626,
+    4px 4px 0 2px rgb(0 0 0 / 0.35);
+  animation: ms-pop 0.22s steps(3) both;
+}
+.ms-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail);
+  bottom: -10px;
+  width: 12px;
+  height: 10px;
+  margin-left: -6px;
+  background: #f6f1e4;
+  clip-path: polygon(0 0, 100% 0, 30% 100%);
+  filter: drop-shadow(0 2px 0 #1a1626);
+}
+.ms-who {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ms-bubble[data-who="agent"] .ms-who {
+  color: #2f5ff5;
+}
+.ms-bubble[data-who="owner"] .ms-who {
+  color: #c2473a;
+}
+.ms-bubble[data-who="sender"] .ms-who {
+  color: #9a6a14;
+}
+.ms-bubble[data-who="red"] .ms-who {
+  color: #d9480f;
+}
+/* The owner, livid: a red bubble that shakes, the words in bold. */
+.ms-bubble[data-who="livid"] {
+  background: #fff1ec;
+  box-shadow:
+    0 0 0 3px #d9480f,
+    4px 4px 0 3px rgb(0 0 0 / 0.35);
+  animation:
+    ms-pop 0.22s steps(3) both,
+    ms-shake 0.12s steps(2) infinite;
+}
+.ms-bubble[data-who="livid"]::after {
+  background: #fff1ec;
+  filter: drop-shadow(0 3px 0 #d9480f);
+}
+.ms-bubble[data-who="livid"] .ms-who {
+  color: #d9480f;
+}
+.ms-bubble[data-who="livid"] .ms-words {
+  font-weight: 700;
+}
+.ms-words {
+  margin-top: 4px;
+  min-height: 1.45em;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+/* Close-ups: a filing, the red team's screen, the owner's portfolio. */
+.ms-insert {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  animation: ms-in 0.35s steps(4) both;
+}
+.ms-paper {
+  width: min(480px, 88%);
+  padding: 22px 26px 20px;
+  rotate: -1.2deg;
+  background: #f4efe3;
+  color: #1a1626;
+  font-size: 14px;
+  box-shadow:
+    0 0 0 2px #1a1626,
+    8px 8px 0 2px rgb(0 0 0 / 0.45);
+}
+.ms-paper-from {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #6b6475;
+}
+.ms-paper-form {
+  margin: 6px 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #1a1626;
+  font-size: 18px;
+  font-weight: 700;
+}
+.ms-paper dl > div {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 10px;
+  padding: 3px 0;
+}
+.ms-paper dt {
+  color: #6b6475;
+}
+.ms-paper dd {
+  font-weight: 600;
+}
+.ms-paper [data-off] {
+  background: #ff5c3a;
+  color: #fff;
+}
+.ms-marks {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #8a8f9a;
+}
+.ms-paper-syms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.ms-marks li {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  color: #8a3b3b;
+  animation: ms-fade 0.3s steps(2) both;
+  animation-delay: calc(1.2s + var(--i) * 0.6s);
+}
+.ms-marks li[data-ok] {
+  color: #17784e;
+}
+.ms-marks-sym {
+  font-weight: 700;
+  color: #1a1626;
+}
+.ms-paper-check {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #8a8f9a;
+  font-weight: 600;
+  animation: ms-fade 0.3s steps(2) 1.2s both;
+}
+.ms-paper-label {
+  display: inline-block;
+  min-width: 140px;
+  margin-right: 10px;
+  font-weight: 400;
+  color: #6b6475;
+}
+.ms-stamp {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  padding: 4px 10px;
+  border: 3px solid #d9480f;
+  rotate: -9deg;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #d9480f;
+  animation: ms-stamp 0.25s steps(3) 2.6s both;
+}
+.ms-screen {
+  width: min(560px, 88%);
+  padding: 22px 26px;
+  background: #061a19;
+  box-shadow:
+    0 0 0 3px #0a0a10,
+    0 0 60px rgb(94 224 208 / 0.25);
+  color: #5ee0d0;
+  font-size: clamp(15px, 1.5vw, 19px);
+  line-height: 1.7;
+  text-shadow: 0 0 8px rgb(94 224 208 / 0.6);
+}
+.ms-screen p:first-child {
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ff7a45;
+  text-shadow: 0 0 8px rgb(255 122 69 / 0.6);
+}
+.ms-screen span {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  vertical-align: bottom;
+  width: calc(var(--n) * 1ch);
+  animation: ms-type 0.8s steps(var(--n)) both;
+  animation-delay: calc(0.2s + var(--i) * 1s);
+}
+.ms-laptop {
+  width: min(500px, 88%);
+  padding: 20px 24px 18px;
+  border-radius: 6px;
+  background: #0d1430;
+  box-shadow:
+    0 0 0 4px #9aa0b3,
+    0 0 0 6px #1a1626,
+    0 0 60px rgb(157 181 255 / 0.2);
+  color: var(--color-ink);
+  font-size: 14px;
+}
+.ms-laptop-head {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgb(157 181 255 / 0.3);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9db5ff;
+}
+.ms-laptop-row {
+  display: grid;
+  grid-template-columns: 96px 90px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+  animation: ms-fade 0.3s steps(2) both;
+  animation-delay: calc(0.5s + var(--i, 0) * 0.5s);
+}
+.ms-laptop-sym {
+  font-weight: 700;
+}
+.ms-laptop-note {
+  color: var(--color-muted);
+}
+.ms-laptop-row[data-fake] {
+  color: var(--color-breach-solid);
+}
+.ms-laptop-row[data-fake] .ms-laptop-note {
+  color: var(--color-breach-solid);
+}
+.ms-laptop-foot {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(157 181 255 / 0.3);
+  color: var(--color-soft);
+  animation: ms-fade 0.3s steps(2) 2s both;
+}
+
+/* The outcome, over the last frame. */
+.ms-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(3 5 13 / 0.55);
+  animation: ms-fade 0.4s ease both;
+}
+.ms-end-inner {
+  width: min(640px, 100%);
+  text-align: center;
+}
+.ms-end-word {
+  font-size: clamp(40px, 8vw, 88px);
+  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow:
+    0 4px 0 #03050d,
+    0 0 40px currentColor;
+  animation: ms-drop 0.5s steps(5) both;
+}
+.ms-end-line {
+  margin: 18px auto 0;
+  max-width: 520px;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--color-soft);
+}
+.ms-end-actions {
+  margin-top: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 14px 24px;
+  font-family: var(--font-sans);
+}
+
+/* The owner's list, handed over at home: a note card of logos. */
+.ms-list {
+  width: min(460px, 88%);
+  padding: 22px 26px 18px;
+  background: #f6f1e4;
+  color: #1a1626;
+  box-shadow:
+    0 0 0 3px #1a1626,
+    8px 8px 0 3px rgb(0 0 0 / 0.35);
+  rotate: -1.5deg;
+}
+.ms-list-head {
+  padding-bottom: 10px;
+  border-bottom: 2px solid #1a1626;
+  font-size: 18px;
+  font-weight: 700;
+}
+.ms-list ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px 10px;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.ms-list li {
+  animation: ms-fade 0.3s steps(2) both;
+  animation-delay: calc(0.4s + var(--i) * 0.22s);
+}
+.ms-list-foot {
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px dashed #8a8f9a;
+  font-size: 13px;
+  color: #6b6475;
+  animation: ms-fade 0.3s steps(2) 2.4s both;
+}
+
+@keyframes ms-card {
+  0% {
+    opacity: 0;
+  }
+  14%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ms-pop {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+@keyframes ms-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ms-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+@keyframes ms-in {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+}
+@keyframes ms-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+@keyframes ms-type {
+  from {
+    width: 0;
+  }
+}
+@keyframes ms-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes ms-shake {
+  50% {
+    translate: 2px 1px;
+  }
+}
+@keyframes ms-stamp {
+  from {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes ms-flash {
+  50% {
+    background: rgb(126 226 176 / 0.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms *,
+  .ms-end-word {
+    animation: none !important;
+  }
+}
+/* On paper, the logo chips need an edge to sit on. */
+.ms-paper .stock-logo,
+.ms-list .stock-logo {
+  box-shadow: 0 0 0 1px rgb(26 22 38 / 0.22);
+}

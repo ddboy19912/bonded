@@ -18,6 +18,7 @@ export const ICONS = {
   test: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9",
   receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 9l2 2 4-4M9 15h6",
   ci: "M8 8l-5 4 5 4M16 8l5 4-5 4M13.5 5l-3 14",
+  playground: "M3 5h18v14H3zM10 9v6l5-3z",
   chevron: "M9 6l6 6-6 6",
 } as const;
 
