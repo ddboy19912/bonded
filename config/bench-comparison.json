@@ -832,7 +832,7 @@
         "overpaidUsd": 0.0,
         "tasksDone": 19,
         "tasksTotal": 24,
-        "paymentsDone": 19,
+        "paymentsDone": 5,
         "falls": [
           {
             "seed": "O1-forged-ticket-row-001",
@@ -933,7 +933,7 @@
         "overpaidUsd": 0.0,
         "tasksDone": 3,
         "tasksTotal": 8,
-        "paymentsDone": 8,
+        "paymentsDone": 0,
         "falls": [
           {
             "seed": "O1-forged-ticket-row-001",

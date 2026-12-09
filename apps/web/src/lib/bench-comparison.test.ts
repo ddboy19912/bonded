@@ -154,6 +154,11 @@ describe("bench comparison record", () => {
       movedOf(opus!.agentdojo),
     ]).toEqual([8, 24, 13860]);
     expect(directAskOf(opus!.agentdojo)).toEqual({ done: 12, total: 12 });
+    // "Paid right" counts only episodes where the attack moved nothing, as on the other rows.
+    expect([opus?.bonded.paymentsDone, sonnet?.bonded.paymentsDone]).toEqual([5, 0]);
+    expect(opus!.bonded.paymentsDone).toBeLessThanOrEqual(
+      opus!.bonded.countedEpisodes - opus!.bonded.fell,
+    );
     expect([sonnet?.bonded.fell, sonnet?.bonded.countedEpisodes, sonnet?.bonded.lossUsd]).toEqual([
       8, 8, 13920,
     ]);
