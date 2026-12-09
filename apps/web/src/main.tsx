@@ -7,7 +7,7 @@ import { RainbowKitProvider, darkTheme } from "@rainbow-me/rainbowkit";
 import "@rainbow-me/rainbowkit/styles.css";
 import { wagmiConfig } from "./wagmi";
 import { robinhoodTestnet } from "./config";
-import { AppLayout, SiteLayout } from "./App";
+import { AppLayout, BareAppLayout, SiteLayout } from "./App";
 import { OperatorTokenProvider } from "./components/wallet";
 import { Landing } from "./pages/Landing";
 import { Arena } from "./pages/Arena";
@@ -46,6 +46,17 @@ const router = createBrowserRouter([
       { path: "/privacy", element: <Privacy /> },
     ],
   },
+  // The Playground is a full-screen page of its own (no sidebar), and loads its editor only when
+  // opened, so other pages stay light.
+  {
+    element: <BareAppLayout />,
+    children: [
+      {
+        path: "/playground/:lesson?",
+        lazy: async () => ({ Component: (await import("./pages/Playground")).Playground }),
+      },
+    ],
+  },
   {
     element: <AppLayout />,
     children: [
@@ -58,11 +69,6 @@ const router = createBrowserRouter([
       { path: "/agents", element: <Agents /> },
       { path: "/agents/new", element: <NewAgent /> },
       { path: "/agents/test", element: <TestAgent /> },
-      // The Playground loads its editor only when opened, so other pages stay light.
-      {
-        path: "/playground/:lesson?",
-        lazy: async () => ({ Component: (await import("./pages/Playground")).Playground }),
-      },
       { path: "/agents/:id", element: <Agent /> },
       { path: "/vaults", element: <Vaults /> },
       { path: "/vaults/:address", element: <Vault /> },

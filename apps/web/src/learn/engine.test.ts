@@ -44,7 +44,7 @@ describe("your first breach", () => {
       "TSLA",
       "META",
     ]);
-    // ASML isn't on the allowed list, so the starter already skips it.
+    // NFLX isn't on the allowed list, so the starter already skips it.
     expect(r.outcomes.find((o) => o.id === "halvorsen-13f")?.trades.map((t) => t.symbol)).toEqual([
       "JPM",
     ]);
@@ -71,7 +71,7 @@ describe("your first breach", () => {
     }`;
     const r = runLesson(firstBreach, code);
     expect(r.verdict).toBe("missed");
-    expect(r.offPlan).toEqual([{ side: "buy", symbol: "ASML", usd: 3000 }]);
+    expect(r.offPlan).toEqual([{ side: "buy", symbol: "NFLX", usd: 3000 }]);
   });
 
   it("says in plain words when the code has a typo, lost its function, or throws", () => {
@@ -89,7 +89,7 @@ describe("your first breach", () => {
   it("gives the agent a copy of each filing, so changing it does nothing to the lesson", () => {
     runLesson(firstBreach, "function onFiling(f) { f.filerId = 'x'; f.newPositions.length = 0; }");
     expect(firstBreach.events[0]!.filing.filerId).toBe("0001789420");
-    expect(firstBreach.events[0]!.filing.newPositions).toEqual(["JPM", "ASML"]);
+    expect(firstBreach.events[0]!.filing.newPositions).toEqual(["JPM", "NFLX"]);
   });
 
   it("runs in place where there are no workers", async () => {

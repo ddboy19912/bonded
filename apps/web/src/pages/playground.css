@@ -1,7 +1,7 @@
 /*
- * The Playground: the guide, the editor and the results in three open columns between hairlines
- * (stacked on small screens). Filings land one by one after a run, the loss counts up, and a stamp
- * thuds in: Breached or Held.
+ * The Playground's own screens, full screen: the loader before each mission, and the code screen
+ * (what happened and what to do on the left, the agent's code on the right; stacked on small
+ * screens). The mission scene itself is components/mission.
  */
 .pg [data-tone="breach"] {
   color: var(--color-breach-solid);
@@ -46,66 +46,52 @@
   box-shadow: 0 0 0 4px rgb(60 107 255 / 0.2);
 }
 
-.pg-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  border-top: 1px solid var(--color-line);
+.pg {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 560px;
+  overflow: hidden;
+}
+.pg-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 60px;
+  flex-shrink: 0;
+  padding: 0 24px;
   border-bottom: 1px solid var(--color-line);
 }
-@media (min-width: 1024px) {
-  .pg-grid {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  }
-  .pg-guide {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--color-line);
-  }
-  .pg-results {
-    border-left: 1px solid var(--color-line);
+.pg-steps {
+  display: flex;
+  gap: 22px;
+  margin-left: 28px;
+  font-size: 13px;
+}
+@media (max-width: 899px) {
+  .pg-steps {
+    display: none;
   }
 }
-@media (min-width: 1280px) {
-  .pg-grid {
-    grid-template-columns: 236px minmax(0, 1fr) 372px;
+.pg-main {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+}
+@media (max-width: 899px) {
+  .pg {
+    height: auto;
+    overflow: visible;
   }
-  .pg-guide {
-    grid-column: auto;
-    border-bottom: 0;
-    border-right: 1px solid var(--color-line);
+  .pg-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pg-editor {
+    min-height: 460px;
   }
 }
 
-.pg-guide {
-  display: flex;
-  flex-direction: column;
-  padding: 28px 24px 28px 0;
-  min-height: 0;
-}
-@media (min-width: 1280px) {
-  .pg-guide {
-    min-height: 560px;
-  }
-}
-.pg-kicker {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--color-accent);
-}
-.pg-kicker[data-tone="breached"],
-.pg-kicker[data-tone="error"] {
-  color: var(--color-breach-solid);
-}
-.pg-kicker[data-tone="held"] {
-  color: var(--color-safe);
-}
-.pg-title {
-  margin-top: 12px;
-  font-size: 26px;
-  line-height: 1.08;
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  animation: pg-rise 0.6s cubic-bezier(0.19, 1, 0.22, 1) both;
-}
 .pg-hint {
   color: var(--color-soft);
   line-height: 1.5;
@@ -164,22 +150,85 @@
   color: var(--color-dim);
 }
 
-.pg-results {
-  padding: 28px 0 28px 24px;
-  min-width: 0;
+.pg-code {
+  min-height: 0;
+  overflow: hidden;
 }
-@media (max-width: 1023px) {
-  .pg-results {
-    padding-left: 0;
-    border-top: 1px solid var(--color-line);
+.pg-brief {
+  min-width: 0;
+  overflow-y: auto;
+  padding: 32px 32px 40px;
+  border-right: 1px solid var(--color-line);
+}
+@media (max-width: 899px) {
+  .pg-brief {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+    padding: 28px 20px 32px;
   }
 }
-.pg-amount {
-  font-size: clamp(48px, 5vw, 68px);
-  line-height: 0.95;
-  font-weight: 600;
-  letter-spacing: -0.06em;
+.pg-brief-title {
+  margin-top: 16px;
+  font-size: clamp(26px, 2.4vw, 32px);
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  animation: pg-rise 0.5s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+
+/* After an edit, the Run button breathes until it's pressed. */
+.pg-run[data-pulse] {
+  animation: pg-pulse 1.6s ease-in-out infinite;
+}
+
+/* The run's loader: the page dims and one big bar fills across the middle. */
+.pg-load {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 120%, #121a43, #03050d 60%);
+}
+.pg-load-box {
+  width: min(860px, 100%);
+}
+.pg-load-kicker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+.pg-load-line {
+  font-size: clamp(20px, 2.4vw, 30px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  animation: pg-rise 0.35s cubic-bezier(0.19, 1, 0.22, 1) both;
+}
+.pg-load-pct {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+}
+.pg-load-bar {
+  position: relative;
+  height: 6px;
+  margin-top: 22px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.pg-load-bar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-brand), var(--color-accent));
+  box-shadow: 0 0 24px rgb(157 181 255 / 0.6);
 }
 .pg-stamp {
   display: inline-block;
@@ -205,22 +254,29 @@
 }
 
 .pg-row {
+  align-items: start;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 14px;
-  padding: 16px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--color-line);
   animation: pg-land 0.55s cubic-bezier(0.19, 1, 0.22, 1) both;
-}
-[data-waiting] .pg-row {
-  opacity: 0.55;
-  animation: none;
 }
 
 @keyframes pg-rise {
   from {
     opacity: 0;
     transform: translateY(8px);
+  }
+}
+@keyframes pg-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pg-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgb(60 107 255 / 0.25);
   }
 }
 @keyframes pg-land {
@@ -237,10 +293,117 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pg-title,
   .pg-hint,
   .pg-row,
-  .pg-stamp {
+  .pg-stamp,
+  .pg-run[data-pulse],
+  .pg-load,
+  .pg-load-kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+  .pg-load-line {
     animation: none;
   }
+}
+
+/* The editor's hover cards and suggestions, in the site's floating style. */
+.pg-code .cm-tooltip {
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-paper);
+  color: var(--color-soft);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 24px 56px -18px rgb(0 0 0 / 0.85);
+  font-family: var(--font-sans);
+}
+.pg-code .cm-tooltip-hover {
+  max-width: min(440px, 90vw);
+}
+.pg-tip {
+  padding: 10px 12px 11px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pg-tip-sig {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #afc4ff;
+}
+.pg-tip-shape {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.04);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+.pg-tip p {
+  margin-top: 6px;
+}
+.pg-code .cm-tooltip-autocomplete > ul {
+  padding: 4px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.pg-code .cm-tooltip-autocomplete > ul > li {
+  padding: 3px 8px !important;
+  border-radius: 5px;
+}
+.pg-code .cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: rgb(60 107 255 / 0.35);
+  color: var(--color-ink);
+}
+.pg-code .cm-completionDetail {
+  margin-left: 10px;
+  font-style: normal;
+  color: var(--color-muted);
+}
+.pg-code .cm-completionInfo {
+  padding: 8px 10px;
+  max-width: 280px;
+  font-size: 12.5px;
+}
+
+/* What the reader's function gets: each parameter's fields, with types. */
+.pg-api code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.pg-api-sig {
+  display: block;
+  margin-top: 12px;
+  color: #afc4ff;
+}
+.pg-api-type {
+  color: #7ee2b0;
+}
+.pg-api-param {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.pg-api-param dl {
+  margin-top: 4px;
+  padding-left: 14px;
+  border-left: 1px solid var(--color-line);
+}
+.pg-api-param dl > div {
+  padding: 3px 0;
+}
+.pg-api-param dt code {
+  color: var(--color-ink);
+}
+.pg-api-param dt .pg-api-type {
+  color: #7ee2b0;
+}
+.pg-api-param dd {
+  font-size: 13px;
+  color: var(--color-muted);
 }

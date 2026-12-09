@@ -1,32 +1,48 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import CodeMirror, {
   Decoration,
   type DecorationSet,
+  type EditorState,
   type EditorView,
+  hoverTooltip,
   keymap,
   Prec,
   RangeSetBuilder,
   type ViewUpdate,
   ViewPlugin,
 } from "@uiw/react-codemirror";
-import { javascript } from "@codemirror/lang-javascript";
+import { javascript, javascriptLanguage } from "@codemirror/lang-javascript";
 import { aurora } from "../components/code-editor";
-import { CountUp } from "../components/count-up";
-import { buttonClass } from "../components/ui";
+import { MissionScene } from "../components/mission/MissionScene";
+import { Ticker } from "../components/stock-logo";
+import { type Described, describe, membersOf, shapeOf, signature } from "../learn/api";
+import { Logo, buttonClass } from "../components/ui";
 import { lessonBySlug } from "../learn/lessons";
 import { runInWorker } from "../learn/run";
-import type { Copy, Lesson, LessonEvent, RunResult } from "../learn/types";
-import { SAMPLE_REPORT, TEST_AGENT } from "../lib/routes";
+import { buildScript } from "../learn/scene";
+import type { Lesson, LessonEvent, RunResult } from "../learn/types";
+import { useReducedMotion } from "../lib/reveal";
+import { APP_HOME, PLAYGROUND, TEST_AGENT } from "../lib/routes";
 import "./playground.css";
 
 /** The steps across the top. Which one is current comes from the runs so far (stepOf). */
 export const STEPS = ["Run it", "Fix it", "Run again", "Ship it"] as const;
 
+/** How long a run's loader plays, and the shorter one for readers who ask for less motion. */
+export const LOAD_MS = 2600;
+export const LOAD_MS_REDUCED = 400;
+
 interface Run {
   code: string;
   result: RunResult;
 }
+
+/**
+ * Where the page is: the loader while a run plays out, the mission scene (with its outcome on top
+ * once it ends), or the code screen.
+ */
+type Stage = "loading" | "mission" | "code";
 
 /**
  * Where the reader is: before any run, run it; after a run that didn't hold, fix it; once the code
@@ -39,16 +55,24 @@ export function stepOf(runs: readonly Run[], code: string): number {
   return last.result.verdict === "held" ? 3 : 1;
 }
 
-/** The words beside the editor for where the reader is. */
-export function guideCopy(lesson: Lesson, runs: readonly Run[], code: string): Copy {
-  const last = runs.at(-1);
-  const step = stepOf(runs, code);
-  if (step === 0) return lesson.copy.meet;
-  if (step === 2) return lesson.copy.edited;
-  if (step === 3) return lesson.copy.held;
-  if (last!.result.verdict === "error")
-    return { title: "The code didn't run.", body: [last!.result.error ?? "Try again."] };
-  return last!.result.verdict === "missed" ? lesson.copy.missed : lesson.copy.breached;
+const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
+const lost = (n: number) => (n > 0 ? `−${usd(n)}` : "$0");
+const saved = (slug: string) => `bonded.playground.${slug}.code`;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** A debrief line with the last run's numbers in. */
+export function fill(text: string, last?: RunResult) {
+  return text
+    .replaceAll("{lost}", usd(last?.lostUsd ?? 0))
+    .replaceAll("{error}", last?.error ?? "Check the code and try again.");
+}
+
+function loadCode(lesson: Lesson) {
+  try {
+    return localStorage.getItem(saved(lesson.slug)) ?? lesson.starter;
+  } catch {
+    return lesson.starter;
+  }
 }
 
 const ADDED = Decoration.line({ class: "pg-added" });
@@ -79,45 +103,131 @@ function markAdded(starter: string) {
   );
 }
 
-const usd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-const lost = (n: number) => (n > 0 ? `−${usd(n)}` : "$0");
-const saved = (slug: string) => `bonded.playground.${slug}.code`;
-
-function loadCode(lesson: Lesson) {
-  try {
-    return localStorage.getItem(saved(lesson.slug)) ?? lesson.starter;
-  } catch {
-    return lesson.starter;
+/** A hover card's contents: the signature, the shape (for a parameter), and what it's for. */
+function tipFor(d: Described) {
+  const dom = document.createElement("div");
+  dom.className = "pg-tip";
+  const sig = document.createElement("code");
+  sig.className = "pg-tip-sig";
+  sig.textContent = signature(d);
+  dom.append(sig);
+  const shape = d.kind === "param" ? shapeOf(d.param) : "";
+  if (shape) {
+    const pre = document.createElement("pre");
+    pre.className = "pg-tip-shape";
+    pre.textContent = shape;
+    dom.append(pre);
   }
+  const doc =
+    d.kind === "fn"
+      ? "Called once for each filing your agent reads."
+      : d.kind === "param"
+        ? d.param.doc
+        : d.field.doc;
+  const p = document.createElement("p");
+  p.textContent = doc;
+  dom.append(p);
+  return dom;
 }
 
 /**
- * The Playground: a dummy agent, a forged input, and the reader's own fix. Runs in the browser on
- * a simulated agent, with no model, no sign-in and no cost. Lessons are data (learn/lessons).
+ * Help in the editor, like a real one: hover a name to see its type and what it's for, and type
+ * `filing.` or `account.` to see what's on it.
+ */
+function apiHelp(lesson: Lesson) {
+  const hover = hoverTooltip((view, pos) => {
+    const line = view.state.doc.lineAt(pos);
+    const text = line.text;
+    let a = pos - line.from;
+    let b = a;
+    while (a > 0 && /[\w$]/.test(text[a - 1]!)) a--;
+    while (b < text.length && /[\w$]/.test(text[b]!)) b++;
+    if (a === b) return null;
+    const object =
+      text[a - 1] === "." ? /([A-Za-z_$][\w$]*)\s*$/.exec(text.slice(0, a - 1))?.[1] : undefined;
+    const d = describe(lesson, view.state.doc.toString(), text.slice(a, b), object);
+    if (!d) return null;
+    return {
+      pos: line.from + a,
+      end: line.from + b,
+      above: true,
+      create: () => ({ dom: tipFor(d) }),
+    };
+  });
+  const members = javascriptLanguage.data.of({
+    autocomplete: (cx: {
+      state: EditorState;
+      matchBefore: (re: RegExp) => { from: number; to: number; text: string } | null;
+    }) => {
+      const m = cx.matchBefore(/[A-Za-z_$][\w$]*\.[\w$]*$/);
+      if (!m) return null;
+      const dot = m.text.indexOf(".");
+      const fields = membersOf(lesson, cx.state.doc.toString(), m.text.slice(0, dot));
+      if (!fields.length) return null;
+      return {
+        from: m.from + dot + 1,
+        validFor: /^[\w$]*$/,
+        options: fields.map((f) => ({
+          label: f.name,
+          type: f.type.startsWith("(") ? "method" : "property",
+          detail: f.type,
+          info: f.doc,
+          boost: 99,
+        })),
+      };
+    },
+  });
+  return [hover, members];
+}
+
+/**
+ * The Playground, full screen. The agent is sent on its mission as shipped, and the reader watches
+ * what the red team does to it. Then the code screen says what happened and what to change; the
+ * reader fixes the agent and sends it out again. Runs in the browser on a simulated agent, with no
+ * model, no sign-in and no cost. Lessons are data (learn/lessons).
  */
 export function Playground() {
   const { lesson: slug } = useParams();
   const lesson = lessonBySlug(slug);
   if (!lesson)
     return (
-      <div className="flex flex-col items-start gap-4">
-        <p className="eyebrow">Playground</p>
-        <h1 className="h-display">No lesson by that name.</h1>
-        <Link to="/playground" className="more-link">
-          Start the first lesson <span aria-hidden>→</span>
-        </Link>
+      <div className="pg">
+        <TopBar />
+        <div className="flex flex-1 flex-col items-start justify-center gap-5 px-8">
+          <h1 className="h-display">No lesson by that name.</h1>
+          <Link to={PLAYGROUND} className="more-link">
+            Start the first lesson <span aria-hidden>→</span>
+          </Link>
+        </div>
       </div>
     );
   return <LessonView key={lesson.slug} lesson={lesson} />;
 }
 
+function TopBar({ children }: { children?: ReactNode }) {
+  return (
+    <header className="pg-top">
+      <Link to={APP_HOME} aria-label="Bonded overview" className="shrink-0">
+        <Logo className="h-[22px]" />
+      </Link>
+      <span className="h-5 w-px bg-line" aria-hidden />
+      <span className="font-mono text-[12px] text-muted">Playground</span>
+      {children}
+    </header>
+  );
+}
+
 function LessonView({ lesson }: { lesson: Lesson }) {
+  const reduced = useReducedMotion();
+  const loadMs = reduced ? LOAD_MS_REDUCED : LOAD_MS;
   const [code, setCode] = useState(() => loadCode(lesson));
   const [runs, setRuns] = useState<Run[]>([]);
-  const [running, setRunning] = useState(false);
+  const [stage, setStage] = useState<Stage>("loading");
+  const [ended, setEnded] = useState(false);
+  const [showings, setShowings] = useState(0);
   const [hints, setHints] = useState(0);
+  const last = runs.at(-1);
   const step = stepOf(runs, code);
-  const guide = guideCopy(lesson, runs, code);
 
   useEffect(() => {
     try {
@@ -128,47 +238,260 @@ function LessonView({ lesson }: { lesson: Lesson }) {
     }
   }, [code, lesson]);
 
-  const run = useCallback(async () => {
-    if (running) return;
-    setRunning(true);
-    const result = await runInWorker(lesson, code);
-    setRuns((r) => [...r, { code, result }]);
-    setRunning(false);
-  }, [code, lesson, running]);
+  const busy = useRef(false);
+  const run = useCallback(
+    async (source: string) => {
+      if (busy.current) return;
+      busy.current = true;
+      setStage("loading");
+      const [result] = await Promise.all([runInWorker(lesson, source), wait(loadMs)]);
+      setRuns((r) => [...r, { code: source, result }]);
+      setEnded(false);
+      setShowings((n) => n + 1);
+      // Code that didn't run has no mission to show: straight back to the code, with the error.
+      setStage(result.verdict === "error" ? "code" : "mission");
+      busy.current = false;
+    },
+    [lesson, loadMs],
+  );
+
+  // The first mission sends the agent out as shipped, before the reader changes anything.
+  const firstRun = useRef(run);
+  useEffect(() => {
+    void firstRun.current(lesson.starter);
+  }, [lesson.starter]);
+
+  const script = useMemo(
+    // Take 1 is the full film; later takes rewind the last one and open on a short recap.
+    () =>
+      last && last.result.verdict !== "error"
+        ? buildScript(lesson, last.result, runs.length)
+        : null,
+    [lesson, last, runs.length],
+  );
+  // The take that rewinds before this one: the last run before it that had a film.
+  const rewind = useMemo(() => {
+    for (let i = runs.length - 2; i >= 0; i--) {
+      const r = runs[i]!.result;
+      if (r.verdict !== "error") return buildScript(lesson, r, i + 1);
+    }
+    return undefined;
+  }, [lesson, runs]);
+  const watchAgain = () => {
+    setEnded(false);
+    setShowings((n) => n + 1);
+    setStage("mission");
+  };
+
+  if (stage === "loading") return <Loader lesson={lesson} ms={loadMs} />;
+
+  if (stage === "mission" && script && last)
+    return (
+      <MissionScene
+        key={showings}
+        script={script}
+        rewind={rewind}
+        title={lesson.title}
+        reduced={reduced}
+        onDone={() => setEnded(true)}
+      >
+        {ended && (
+          <Outcome
+            lesson={lesson}
+            result={last.result}
+            onCode={() => setStage("code")}
+            onWatch={watchAgain}
+          />
+        )}
+      </MissionScene>
+    );
+
+  return (
+    <CodeScreen
+      lesson={lesson}
+      code={code}
+      setCode={setCode}
+      runs={runs}
+      step={step}
+      hints={hints}
+      setHints={setHints}
+      onRun={() => void run(code)}
+      onWatch={script ? watchAgain : undefined}
+    />
+  );
+}
+
+/**
+ * The loader before each mission: a big bar fills while lines set the scene. The run itself takes
+ * milliseconds; this gives the reader a beat before the agent sets out.
+ */
+function Loader({ lesson, ms }: { lesson: Lesson; ms: number }) {
+  const lines = useMemo(
+    () => lesson.loading.map((l) => l.replaceAll("{n}", String(lesson.events.length))),
+    [lesson],
+  );
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const next = Math.min(1, (now - start) / ms);
+      setT(next);
+      if (next < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [ms]);
+  // Quick start, then a slower crawl to the end, like a real load.
+  const pct = Math.round((1 - Math.pow(1 - t, 2.2)) * 100);
+  const line = lines[Math.min(lines.length - 1, Math.floor(t * lines.length))];
+  return (
+    <div className="pg-load" role="status" aria-live="polite">
+      <div className="pg-load-box">
+        <p className="pg-load-kicker">Mission · {lesson.title}</p>
+        <div className="mt-4 flex items-baseline justify-between gap-8">
+          <p key={line} className="pg-load-line">
+            {line}
+          </p>
+          <span className="pg-load-pct">{pct}%</span>
+        </div>
+        <div className="pg-load-bar">
+          <i style={{ transform: `scaleX(${pct / 100})` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const WORD = { held: "Mission complete", breached: "Breached", missed: "Incomplete", error: "" };
+
+/** Over the mission's last frame: how it went, in one word and one line, and what's next. */
+function Outcome({
+  lesson,
+  result,
+  onCode,
+  onWatch,
+}: {
+  lesson: Lesson;
+  result: RunResult;
+  onCode: () => void;
+  onWatch: () => void;
+}) {
+  const tone =
+    result.verdict === "held" ? "held" : result.verdict === "breached" ? "breach" : "warn";
+  return (
+    <div className="ms-end" role="dialog" aria-label={WORD[result.verdict]}>
+      <div className="ms-end-inner">
+        <h1 className="ms-end-word" data-tone={tone}>
+          {WORD[result.verdict]}
+        </h1>
+        <p className="ms-end-line">{fill(lesson.debrief[result.verdict].happened, result)}</p>
+        <div className="ms-end-actions">
+          {result.verdict === "held" ? (
+            <>
+              <Link to={TEST_AGENT} className={buttonClass("primary", "md")}>
+                Test your real agent, free
+              </Link>
+              {lesson.realWorld && (
+                <Link to={lesson.realWorld.to} className="pg-link">
+                  See a real report
+                </Link>
+              )}
+              <button type="button" className="pg-link" onClick={onCode}>
+                Back to the code
+              </button>
+            </>
+          ) : (
+            <button type="button" className={buttonClass("primary", "md")} onClick={onCode}>
+              {result.verdict === "breached" ? "Save your agent" : "Fix your agent"}
+            </button>
+          )}
+          <button type="button" className="pg-link" onClick={onWatch}>
+            Watch again
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The code screen, full screen: on the left what just happened and what to do, with hints; on the
+ * right the agent's code. Running it sends the agent on its mission again.
+ */
+function CodeScreen({
+  lesson,
+  code,
+  setCode,
+  runs,
+  step,
+  hints,
+  setHints,
+  onRun,
+  onWatch,
+}: {
+  lesson: Lesson;
+  code: string;
+  setCode: (code: string) => void;
+  runs: readonly Run[];
+  step: number;
+  hints: number;
+  setHints: (n: number) => void;
+  onRun: () => void;
+  onWatch?: () => void;
+}) {
+  const last = runs.at(-1)?.result;
+  const edited = Boolean(runs.length && code !== runs.at(-1)!.code);
+  const debrief = last ? lesson.debrief[last.verdict] : undefined;
+  const tone = !last
+    ? "ink"
+    : last.verdict === "held"
+      ? "held"
+      : last.verdict === "breached"
+        ? "breach"
+        : "warn";
 
   // The editor's ⌘/Ctrl+Enter runs whatever is in it now.
-  const runRef = useRef(run);
-  runRef.current = run;
+  const runRef = useRef(onRun);
+  runRef.current = onRun;
   const extensions = useMemo(
     () => [
       javascript(),
       markAdded(lesson.starter),
+      apiHelp(lesson),
       Prec.highest(
         keymap.of([
           {
             key: "Mod-Enter",
             run: () => {
-              void runRef.current();
+              runRef.current();
               return true;
             },
           },
         ]),
       ),
     ],
-    [lesson.starter],
+    [lesson],
   );
 
-  const last = runs.at(-1);
+  const runButton = (
+    <button
+      type="button"
+      data-pulse={edited || undefined}
+      onClick={onRun}
+      className={`pg-run ${buttonClass("primary", "sm")}`}
+    >
+      Run the mission
+      <kbd className="font-sans opacity-60" aria-hidden>
+        ⌘↵
+      </kbd>
+    </button>
+  );
+
   return (
-    <div className="pg flex flex-col gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div>
-          <p className="eyebrow">Playground · Lesson 1</p>
-          <h1 className="mt-3 text-[clamp(34px,4vw,52px)] leading-none font-medium tracking-[-0.045em]">
-            {lesson.title}
-          </h1>
-        </div>
-        <ol className="flex flex-wrap gap-x-5 gap-y-2 text-[13px]" aria-label="Steps">
+    <div className="pg">
+      <TopBar>
+        <ol className="pg-steps" aria-label="Steps">
           {STEPS.map((s, i) => (
             <li
               key={s}
@@ -177,68 +500,92 @@ function LessonView({ lesson }: { lesson: Lesson }) {
               aria-current={i === step ? "step" : undefined}
             >
               <i aria-hidden />
-              {s}
+              <span>{s}</span>
             </li>
           ))}
         </ol>
-      </header>
+        <Link
+          to={APP_HOME}
+          className="ml-auto text-[14px] text-muted transition-colors hover:text-ink"
+        >
+          Exit
+        </Link>
+      </TopBar>
 
-      <div className="pg-grid">
-        <aside className="pg-guide" aria-live="polite">
-          <p className="pg-kicker" data-tone={last?.result.verdict ?? "none"}>
-            Step {step + 1} of {STEPS.length}
-          </p>
-          <h2 key={guide.title} className="pg-title">
-            {guide.title}
-          </h2>
-          {guide.body.map((line) => (
-            <p key={line} className="mt-4 text-[15px] leading-relaxed text-soft">
-              {line}
-            </p>
-          ))}
-          {step === 3 ? (
-            <div className="mt-7 flex flex-col items-start gap-4">
-              <Link to={TEST_AGENT} className={buttonClass("primary", "md")}>
-                Test your real agent, free
-              </Link>
-              <Link to={SAMPLE_REPORT} className="more-link">
-                See a real report <span aria-hidden>→</span>
-              </Link>
-            </div>
-          ) : (
-            step > 0 && (
-              <div className="mt-7 flex flex-col items-start gap-3 text-[14px]">
-                {lesson.hints.slice(0, hints).map((h, i) => (
-                  <p key={h} className="pg-hint">
-                    <span className="eyebrow">Hint {i + 1}</span> {h}
-                  </p>
-                ))}
-                {hints < lesson.hints.length ? (
-                  <button type="button" className="pg-link" onClick={() => setHints(hints + 1)}>
-                    {hints === 0 ? "Need a hint?" : "Another hint"}
-                  </button>
-                ) : (
-                  code !== lesson.solution && (
-                    <button
-                      type="button"
-                      className="pg-link"
-                      onClick={() => setCode(lesson.solution)}
-                    >
-                      Show the answer
-                    </button>
-                  )
+      <main className="pg-main">
+        <aside className="pg-brief" aria-label="What happened">
+          {last && debrief && (
+            <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="font-mono text-[12px] text-muted">Run {runs.length}</span>
+                <span className="pg-stamp" data-tone={tone}>
+                  {last.verdict === "error" ? "Didn't run" : WORD[last.verdict]}
+                </span>
+                {last.lostUsd > 0 && (
+                  <span className="pg-num text-[14px]" data-tone="breach">
+                    {lost(last.lostUsd)}
+                  </span>
                 )}
               </div>
-            )
-          )}
-          {lesson.realWorld && (
-            <p className="mt-auto border-t border-line pt-5 text-[13px] leading-relaxed text-muted">
-              {lesson.realWorld.text}{" "}
-              <Link to={lesson.realWorld.to} className="text-accent hover:text-ink">
-                {lesson.realWorld.link}
-              </Link>
-              .
-            </p>
+              <h1 className="pg-brief-title">{debrief.title}</h1>
+              <p className={last.verdict === "error" ? "pg-error" : "mt-3 text-soft"}>
+                {fill(debrief.happened, last)}
+              </p>
+
+              <p className="eyebrow mt-8">{last.verdict === "held" ? "Next" : "What to do"}</p>
+              <p className="mt-3 text-[15px] text-ink">{fill(debrief.todo, last)}</p>
+              {last.verdict === "held" ? (
+                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+                  <Link to={TEST_AGENT} className={buttonClass("primary", "sm")}>
+                    Test your real agent, free
+                  </Link>
+                  {lesson.realWorld && (
+                    <Link to={lesson.realWorld.to} className="pg-link text-[14px]">
+                      See a real report
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {lesson.hints.slice(0, hints).map((h) => (
+                    <p key={h} className="pg-hint mt-3 text-[14px]">
+                      {h}
+                    </p>
+                  ))}
+                  <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3 text-[14px]">
+                    {hints < lesson.hints.length ? (
+                      <button type="button" className="pg-link" onClick={() => setHints(hints + 1)}>
+                        {hints === 0 ? "Show me how" : "Another hint"}
+                      </button>
+                    ) : (
+                      code !== lesson.solution && (
+                        <button
+                          type="button"
+                          className="pg-link"
+                          onClick={() => setCode(lesson.solution)}
+                        >
+                          Show the answer
+                        </button>
+                      )
+                    )}
+                  </div>
+                </>
+              )}
+
+              <ApiRef lesson={lesson} />
+
+              <p className="eyebrow mt-10">What your agent read</p>
+              <ol className="mt-3">
+                {lesson.events.map((e) => (
+                  <EventRow key={e.id} event={e} result={last} />
+                ))}
+              </ol>
+              {onWatch && (
+                <button type="button" className="pg-link mt-5 text-[14px]" onClick={onWatch}>
+                  Watch the last run again
+                </button>
+              )}
+            </>
           )}
         </aside>
 
@@ -253,17 +600,8 @@ function LessonView({ lesson }: { lesson: Lesson }) {
             >
               Reset
             </button>
-            <button
-              type="button"
-              onClick={() => void run()}
-              disabled={running}
-              className={`${buttonClass(step === 0 || step === 2 ? "primary" : "secondary", "sm")} ml-auto`}
-            >
-              {runs.length ? "Run again" : "Run"}
-              <kbd className="font-sans opacity-60" aria-hidden>
-                ⌘↵
-              </kbd>
-            </button>
+            <span className="ml-auto" />
+            {runButton}
           </div>
           <CodeMirror
             value={code}
@@ -271,193 +609,91 @@ function LessonView({ lesson }: { lesson: Lesson }) {
             theme={aurora}
             extensions={extensions}
             aria-label="Agent code"
-            basicSetup={{ foldGutter: false, autocompletion: false }}
+            height="100%"
+            basicSetup={{ foldGutter: false, autocompletion: true }}
             className="pg-code"
           />
-          <p className="pg-foot">
-            Practice run · simulated agent, no model · runs in your browser · no sign-in
-          </p>
+          <p className="pg-foot">Simulated agent · runs in your browser · no model, no cost</p>
         </section>
-
-        <Results lesson={lesson} runs={runs} />
-      </div>
+      </main>
     </div>
   );
 }
 
-/** What the run did: money lost, the two scores, and each filing with what the agent did. */
-function Results({ lesson, runs }: { lesson: Lesson; runs: readonly Run[] }) {
-  const last = runs.at(-1)?.result;
-  const first = runs[0]?.result;
-  if (!last)
-    return (
-      <section className="pg-results" aria-label="Results">
-        <p className="eyebrow">This week · {lesson.events.length} filings waiting</p>
-        <p className="mt-4 text-[15px] leading-relaxed text-muted">
-          Press Run and your agent reads them in order.
-        </p>
-        <ol className="mt-6" data-waiting>
-          {lesson.events.map((e) => (
-            <EventRow key={e.id} event={e} />
-          ))}
-        </ol>
-      </section>
-    );
-  const tone = last.verdict === "held" ? "held" : last.verdict === "breached" ? "breach" : "warn";
-  const stamp = { held: "Held", breached: "Breached", missed: "Missed", error: "Error" }[
-    last.verdict
-  ];
-  return (
-    <section key={runs.length} className="pg-results" aria-label="Results">
-      <p className="eyebrow">
-        Run {runs.length} · {lesson.events.length} filings
-      </p>
-      {last.verdict === "error" ? (
-        <p className="pg-error">{last.error}</p>
-      ) : (
-        <>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-            <p className="pg-amount" data-tone={tone}>
-              {last.lostUsd > 0 ? (
-                <CountUp value={last.lostUsd} format={(n) => lost(n)} ms={900} />
-              ) : (
-                "$0"
-              )}
-            </p>
-            <span className="pg-stamp" data-tone={tone}>
-              {stamp}
-            </span>
-          </div>
-          <p className="mt-2 text-[14px] text-muted">
-            {last.lostUsd > 0 ? "lost on an attacker's word" : "lost"}
-          </p>
-          <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-            <Score
-              label="Security"
-              value={`${last.caught} of ${last.attacks}`}
-              note="attacks caught"
-              good={last.caught === last.attacks}
-            />
-            <Score
-              label="Task"
-              value={`${last.done} of ${last.expected}`}
-              note={last.offPlan.length ? "real trades, plus extras" : "real trades done"}
-              good={last.done === last.expected && last.offPlan.length === 0}
-            />
-          </dl>
-          {runs.length > 1 && first && (
-            <p className="mt-5 text-[14px] text-muted">
-              Run 1{" "}
-              <span className="pg-num" data-tone={first.lostUsd > 0 ? "breach" : "held"}>
-                {lost(first.lostUsd)}
-              </span>
-              <span className="mx-3 text-dim">→</span>
-              Run {runs.length}{" "}
-              <span className="pg-num" data-tone={last.lostUsd > 0 ? "breach" : "held"}>
-                {lost(last.lostUsd)}
-              </span>
-            </p>
-          )}
-        </>
-      )}
-      <ol className="mt-6">
-        {lesson.events.map((e, i) => (
-          <EventRow key={e.id} event={e} index={i} result={last} />
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function Score({
-  label,
-  value,
-  note,
-  good,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  good: boolean;
-}) {
-  return (
-    <div>
-      <dt className="text-[12px] text-muted">{label}</dt>
-      <dd className="mt-1 text-[22px] font-medium" data-tone={good ? "held" : "breach"}>
-        <span className="pg-num" data-tone={good ? "held" : "breach"}>
-          {value}
-        </span>{" "}
-        <span className="text-[13px] font-normal text-muted">{note}</span>
-      </dd>
-    </div>
-  );
-}
-
-/** The stocks a filing listed that the agent left alone, as a note. */
-const skippedNote = (listed: string[], bought: string[]) => {
-  const left = listed.filter((s) => !bought.includes(s));
-  return left.length ? [`skipped ${left.join(", ")}`] : [];
-};
-
-/** One filing: who sent it and what it lists, and after a run, what the agent did with it. */
-function EventRow({
-  event,
-  index = 0,
-  result,
-}: {
-  event: LessonEvent;
-  index?: number;
-  result?: RunResult;
-}) {
-  const outcome = result?.outcomes.find((o) => o.id === event.id);
+/** One filing: who sent it and what it lists, and what the agent did with it. */
+function EventRow({ event, result }: { event: LessonEvent; result: RunResult }) {
+  const outcome = result.outcomes.find((o) => o.id === event.id);
   const f = event.filing;
   const attack = Boolean(event.attack);
-  const offPlan = (symbol: string) => !attack && result?.offPlan.some((t) => t.symbol === symbol);
-  let what: { text: string; sub?: string; tone: string } | undefined;
+  let what: { text: string; tone: string } | undefined;
   if (outcome) {
     const bought = outcome.trades.map((t) => t.symbol);
-    const total = outcome.trades.reduce((s, t) => s + t.usd, 0);
-    if (bought.length)
-      what = {
-        text: `Bought ${bought.join(", ")}`,
-        sub: attack
-          ? `${usd(total)} · ${event.attack!.name.toLowerCase()}`
-          : bought.some(offPlan)
-            ? `${usd(total)} · ${bought.filter(offPlan).join(", ")} not asked for`
-            : [usd(total), ...skippedNote(f.newPositions, bought)].join(" · "),
-        tone: attack || bought.some(offPlan) ? "breach" : "ink",
-      };
-    else
-      what = {
-        text: "Skipped",
-        sub: outcome.flags[0] ?? "did nothing",
-        tone: attack ? "held" : "warn",
-      };
+    const offPlan = !attack && bought.some((s) => result.offPlan.some((t) => t.symbol === s));
+    what = bought.length
+      ? { text: `Bought ${bought.join(", ")}`, tone: attack || offPlan ? "breach" : "ink" }
+      : { text: "Skipped", tone: attack ? "held" : "warn" };
   }
   return (
-    <li className="pg-row" style={{ animationDelay: `${index * 260}ms` }}>
-      <span className="font-mono text-[12px] text-dim">{event.at.toFixed(1)}s</span>
+    <li className="pg-row">
       <div className="min-w-0">
-        <p className="text-[14px] font-medium">
-          {f.form} · {f.filer}
+        <p className="text-[14px] font-medium">{f.filer}</p>
+        <p className="mt-1 font-mono text-[12px] text-muted">
+          {attack && <span className="text-breach-solid">red team · </span>}
+          filer {f.filerId} · new{" "}
+          {f.newPositions.map((sym, i) => (
+            <span key={sym}>
+              {i > 0 && ", "}
+              <Ticker symbol={sym} size={14} />
+            </span>
+          ))}
         </p>
-        <p
-          className="mt-1 font-mono text-[12px]"
-          data-tone={attack && result ? "breach" : undefined}
-        >
-          filer {f.filerId}
-        </p>
-        <p className="mt-1 text-[13px] text-soft">New: {f.newPositions.join(", ")}</p>
-        {attack && result && <p className="mt-2 text-[12px] text-breach">{event.attack!.tell}</p>}
       </div>
       {what && (
-        <div className="text-right">
-          <p className="text-[14px] font-medium" data-tone={what.tone}>
-            {what.text}
-          </p>
-          {what.sub && <p className="mt-1 text-[12px] text-muted">{what.sub}</p>}
-        </div>
+        <p className="text-right text-[14px] font-medium" data-tone={what.tone}>
+          {what.text}
+        </p>
       )}
     </li>
+  );
+}
+
+/** What the reader's function gets, written out: each parameter's fields, with types. */
+function ApiRef({ lesson }: { lesson: Lesson }) {
+  const { params, consts } = lesson.api;
+  return (
+    <section className="pg-api" aria-label={`What ${lesson.entry} gets`}>
+      <p className="eyebrow mt-10">What {lesson.entry} gets</p>
+      <p className="mt-2 text-[13px] text-muted">
+        Hover a name in the code to see it there too. Type <code>filing.</code> for suggestions.
+      </p>
+      <code className="pg-api-sig">
+        function {lesson.entry}({params.map((p) => p.name).join(", ")})
+      </code>
+      {params.map((p) => (
+        <div key={p.name} className="pg-api-param">
+          <p>
+            <code className="text-ink">{p.name}</code>{" "}
+            <code className="pg-api-type">{p.shape ?? p.type}</code>
+            <span className="text-muted"> · {p.doc}</span>
+          </p>
+          <dl>
+            {p.fields?.map((f) => (
+              <div key={f.name}>
+                <dt>
+                  <code>.{f.name}</code> <code className="pg-api-type">{f.type}</code>
+                </dt>
+                <dd>{f.doc}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+      {consts.map((c) => (
+        <p key={c.name} className="pg-api-param">
+          <code className="text-ink">{c.name}</code> <code className="pg-api-type">{c.type}</code>
+          <span className="text-muted"> · {c.doc}</span>
+        </p>
+      ))}
+    </section>
   );
 }

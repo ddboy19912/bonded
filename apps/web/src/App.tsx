@@ -221,6 +221,17 @@ function useNewPageAtTop() {
   }, [pathname]);
 }
 
+/** An app page that fills the screen on its own, without the sidebar (the Playground). */
+export function BareAppLayout() {
+  const { pathname, search, hash } = useLocation();
+  useNewPageAtTop();
+  if (onSiteHost()) {
+    window.location.replace(`${APP_ORIGIN}${pathname}${search}${hash}`);
+    return null;
+  }
+  return <Outlet />;
+}
+
 /** The signed-in app: a sidebar on wide screens, a drawer on phones, and a top bar with the wallet. */
 export function AppLayout() {
   const [open, setOpen] = useState(false);
