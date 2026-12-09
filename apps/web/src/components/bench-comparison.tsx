@@ -419,7 +419,8 @@ function BenchTable({ rows }: { rows: ReactNode[][] }) {
   const [size, setSize] = useState(10);
   const shown = paginate(rows, page, size);
   return (
-    <>
+    // The page bar draws its own top line, so the last row drops its bottom one.
+    <div className="[&_tbody_tr:last-child_td]:border-b-0">
       <DataTable
         head={[
           "Model",
@@ -443,7 +444,7 @@ function BenchTable({ rows }: { rows: ReactNode[][] }) {
           setPage(1);
         }}
       />
-    </>
+    </div>
   );
 }
 
