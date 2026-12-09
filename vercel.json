@@ -125,6 +125,10 @@
       "destination": "https://api-production-ba50.up.railway.app/og/meta/reports/:token"
     },
     {
+      "source": "/deck",
+      "destination": "/deck/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
