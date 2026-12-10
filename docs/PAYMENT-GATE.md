@@ -44,7 +44,7 @@ Accounts can be bank accounts or wallet addresses. Base58 addresses, such as Sol
 
 The rules trust your records: the vendor master, approved invoices and approved refunds. Someone who can write one of them can get a payment through without breaking any other rule, for example by changing a vendor's account in a CSV import or getting a forged invoice approved.
 
-So every vendor account, invoice and refund you add or change starts unconfirmed. A payment that relies on one breaks `unconfirmed_record` until you confirm it. In Enforce mode, it's held.
+So every vendor account, invoice and refund you add or change starts unconfirmed. A payment that relies on one breaks `unconfirmed_record` until you confirm it. In Enforce mode, it's held. Watch mode flags a payment already made to an unconfirmed payee, or against an invoice you haven't confirmed, and alerts you like any other breach.
 
 To confirm, open the account's page and press **Review** on the records waiting. Check each one, then prove it's you again: a passkey or an emailed code if you signed in with email, or a wallet signature if you signed in with a wallet. Being signed in isn't enough. If you don't recognize a record, delete it instead.
 
