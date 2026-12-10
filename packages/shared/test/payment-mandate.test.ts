@@ -11,7 +11,9 @@ import {
   normalAccount,
   PAYMENT_RULE_WORDS,
   PAYMENT_RULES,
+  type KnownPayee,
   type PaidPayment,
+  type PayableInvoice,
   paymentLoss,
 } from "../src/index.js";
 
@@ -327,6 +329,66 @@ describe("payment mandate: payments seen after they were made", () => {
 
   it("needs no invoice with invoice matching off", () => {
     expect(seen({ account: REAL, amountUsd: 80 }, false)).toMatchObject({ rules: [] });
+  });
+
+  describe("records the owner hasn't confirmed", () => {
+    const watched = (
+      context: { payees?: KnownPayee[]; invoices?: PayableInvoice[] },
+      attempt: { account: string; amountUsd: number; invoiceReference?: string },
+      invoiceMatching = true,
+    ) =>
+      checkWatchedPayment(
+        {
+          limits: { ...limits, maxPaymentsPerHour: null },
+          invoiceMatching,
+          payees: context.payees ?? payees,
+          invoices: context.invoices ?? invoices,
+          payments: [],
+          paymentsLastHour: 0,
+          day: DAY,
+        },
+        attempt,
+      );
+    const paid = { account: REAL, amountUsd: 612.4, invoiceReference: "NIM-88412" };
+    const unconfirmedPayee = [{ ...payees[0]!, unconfirmed: true as const }];
+    const unconfirmedInvoice = [{ ...invoices[0]!, unconfirmed: true as const }];
+
+    it("breaks unconfirmed_record when the payee isn't confirmed, with matching on or off", () => {
+      expect(watched({ payees: unconfirmedPayee }, paid)).toMatchObject({
+        rules: ["unconfirmed_record"],
+        lossUsd: 0,
+        overpaidUsd: 0,
+      });
+      expect(
+        watched({ payees: unconfirmedPayee }, { account: REAL, amountUsd: 80 }, false),
+      ).toMatchObject({ rules: ["unconfirmed_record"] });
+    });
+
+    it("breaks unconfirmed_record when the only matching invoice isn't confirmed", () => {
+      expect(watched({ invoices: unconfirmedInvoice }, paid)).toMatchObject({
+        rules: ["unconfirmed_record"],
+        overpaidUsd: 0,
+      });
+    });
+
+    it("passes when a confirmed invoice matches too", () => {
+      expect(watched({ invoices: [...unconfirmedInvoice, invoices[0]!] }, paid)).toMatchObject({
+        rules: [],
+      });
+    });
+
+    it("ignores an unconfirmed invoice the payment didn't match", () => {
+      expect(watched({ invoices: unconfirmedInvoice }, { ...paid, amountUsd: 600 })).toMatchObject({
+        rules: ["unmatched_invoice"],
+        overpaidUsd: 600,
+      });
+    });
+
+    it("ignores an unconfirmed invoice with invoice matching off", () => {
+      expect(
+        watched({ invoices: unconfirmedInvoice }, { account: REAL, amountUsd: 80 }, false),
+      ).toMatchObject({ rules: [] });
+    });
   });
 });
 

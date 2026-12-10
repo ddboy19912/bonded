@@ -191,6 +191,8 @@ reference), or the refund paid (same account and reference). The input carries `
 on each such payee, invoice or refund, left out when confirmed so older inputs hash as before; the
 rules re-run from the input give the same answer (`reliesOnUnconfirmed` in
 `packages/shared/src/gate-receipt.ts`). Budgets and card hooks read the same flag on payees.
+Watch (`checkWatchedPayment`) breaks it for a payment made to an unconfirmed payee, or one whose
+only matching invoices (vendor, reference and amount) are unconfirmed.
 
 A session alone can't confirm: whoever wrote the record may hold one. `POST .../confirm` takes the
 records as the owner saw them and a fresh proof:

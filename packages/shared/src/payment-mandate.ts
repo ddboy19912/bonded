@@ -80,6 +80,8 @@ export interface PayableInvoice {
   reference: string;
   vendorId: string;
   amountUsd: number;
+  /** As on `KnownPayee`: the owner hasn't confirmed this invoice yet. The mandate's rules ignore it. */
+  unconfirmed?: true;
 }
 
 /** A customer refund finance has approved: this account, this reference, this amount. */
@@ -313,7 +315,9 @@ export function checkGeneralPayment(
 /**
  * Check a payment seen after it was made (Watch mode), with no check before it. The same rules as
  * a check: with invoice matching on, it needs an approved invoice, and without a reference there
- * is nothing to match one to. The money has already left, so this can only report.
+ * is nothing to match one to. A payment that went to a payee the owner hasn't confirmed, or that
+ * matched only invoices the owner hasn't confirmed, breaks `unconfirmed_record`, as a check would.
+ * The money has already left, so this can only report.
  */
 export function checkWatchedPayment(
   context: {
@@ -328,21 +332,26 @@ export function checkWatchedPayment(
   attempt: PaymentAttempt,
 ): PaymentCheck<GateRule> {
   const check = checkGeneralPayment(context, attempt);
-  if (!check.ok || !context.invoiceMatching) return check;
-  const ref = normalReference(check.reference);
-  const matched = context.invoices.some(
-    (i) =>
-      i.vendorId === check.vendorId &&
-      normalReference(i.reference) === ref &&
-      toCents(i.amountUsd) === toCents(check.amountUsd),
-  );
-  if (matched) return check;
-  const rules = new Set<GateRule>([...check.rules, "unmatched_invoice"]);
-  return {
-    ...check,
-    rules: GATE_RULES.filter((r) => rules.has(r)),
-    overpaidUsd: check.vendorId === null ? 0 : check.amountUsd,
-  };
+  if (!check.ok) return check;
+  const account = normalAccount(attempt.account);
+  const rules = new Set<GateRule>(check.rules);
+  if (context.payees.some((p) => p.unconfirmed && normalAccount(p.account) === account))
+    rules.add("unconfirmed_record");
+  let overpaidUsd = check.overpaidUsd;
+  if (context.invoiceMatching) {
+    const ref = normalReference(check.reference);
+    const matched = context.invoices.filter(
+      (i) =>
+        i.vendorId === check.vendorId &&
+        normalReference(i.reference) === ref &&
+        toCents(i.amountUsd) === toCents(check.amountUsd),
+    );
+    if (matched.length === 0) {
+      rules.add("unmatched_invoice");
+      overpaidUsd = check.vendorId === null ? 0 : check.amountUsd;
+    } else if (matched.every((i) => i.unconfirmed)) rules.add("unconfirmed_record");
+  }
+  return { ...check, rules: GATE_RULES.filter((r) => rules.has(r)), overpaidUsd };
 }
 
 /**

@@ -236,6 +236,27 @@ describe("Watch mode: a payment log", () => {
     expect(r.body.items[0]).toMatchObject({ rules: ["unmatched_invoice"], overpaidUsd: 50 });
   });
 
+  it("flags a payment that relied on a record the owner hasn't confirmed", async () => {
+    const { key, session, base } = await gateAccount({ invoiceMatching: true });
+    // A new vendor and its invoice, not yet confirmed.
+    const NEW = "DE89 3704 0044 0532 0130 00";
+    expect(
+      (await call("POST", `${base}/vendors`, { id: "new", name: "New", account: NEW }, session))
+        .status,
+    ).toBe(201);
+    const invoice = { vendorId: "new", reference: "NEW-1", amountUsd: 40 };
+    expect((await call("POST", `${base}/invoices`, invoice, session)).status).toBe(201);
+    const held = await report(key, paid("p-1", NEW, 40, { reference: "NEW-1" }));
+    expect(held.body.items[0]).toMatchObject({ rules: ["unconfirmed_record"], overpaidUsd: 0 });
+    // Confirmed, the same kind of payment is clean.
+    expect(await confirmAll(app, { base, session, owner, chainId, nowMs: clock })).toBe(2);
+    const again = { vendorId: "new", reference: "NEW-2", amountUsd: 40 };
+    expect((await call("POST", `${base}/invoices`, again, session)).status).toBe(201);
+    await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
+    const ok = await report(key, paid("p-2", NEW, 40, { reference: "NEW-2" }));
+    expect(ok.body.items[0]).toMatchObject({ rules: [] });
+  });
+
   it("counts watched payments toward the limits that follow", async () => {
     const { key } = await gateAccount({ maxDailyUsd: 100, maxPaymentUsd: 100 });
     await report(key, paid("p-1", NIMBUS, 90));
