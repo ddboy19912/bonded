@@ -37,6 +37,8 @@ import { alertOwner, decisionView, runGateCheck, type GateCheckRequest } from ".
 import { gateWatchRoutes } from "./gate-watch.js";
 import { gateBudgetRoutes } from "./gate-budget.js";
 import { gateCardHookRoutes, type GateCardHookOptions } from "./gate-card-hook.js";
+import { gateConfirmRoutes } from "./gate-confirm.js";
+import type { WebAuthnConfig } from "./accounts.js";
 
 /**
  * The payment gate's hosted check (apps/api/GATE.md). A business makes a gate account with its
@@ -274,6 +276,11 @@ export function gateRoutes(
     secrets?: SecretBox | undefined;
     email?: EmailSender | undefined;
     allowLoopbackUrls?: boolean | undefined;
+    /** Where passkeys are valid, for confirming records with one. */
+    webauthn: WebAuthnConfig;
+    chainId: number;
+    /** Local development and tests only: email codes come back in the answer. */
+    showEmailCodes?: boolean | undefined;
   },
 ) {
   const { db, wallet, now } = options;
@@ -864,6 +871,17 @@ export function gateRoutes(
       });
     }),
   );
+
+  gateConfirmRoutes(app, {
+    db,
+    store,
+    chainId: options.chainId,
+    now,
+    webauthn: options.webauthn,
+    email: options.email,
+    showCodes: options.showEmailCodes,
+    owned: (c) => owned(c, options.writes),
+  });
 
   const budgets = new GateBudgetStore(db);
   gateBudgetRoutes(app, {

@@ -131,7 +131,7 @@ export class GateCardHookStore {
     accountId: string,
     q: { merchantKey: string; day: string },
   ): Promise<{
-    payees: { vendorId: string; account: string }[];
+    payees: { vendorId: string; account: string; unconfirmed?: true }[];
     payments: {
       account: string;
       vendorId: string | null;
@@ -143,11 +143,15 @@ export class GateCardHookStore {
   }> {
     const payees = (
       await c.query(
-        `SELECT id, card_merchant_norm FROM gate_vendors WHERE account_id=$1
+        `SELECT id, card_merchant_norm, confirmed_at FROM gate_vendors WHERE account_id=$1
          AND card_merchant_norm=$2 ORDER BY id`,
         [accountId, q.merchantKey],
       )
-    ).rows.map((v) => ({ vendorId: v.id as string, account: v.card_merchant_norm as string }));
+    ).rows.map((v) => ({
+      vendorId: v.id as string,
+      account: v.card_merchant_norm as string,
+      ...(v.confirmed_at === null ? { unconfirmed: true as const } : {}),
+    }));
     const payments = (
       await c.query(
         `SELECT payee_norm, vendor_id, amount_cents, reference, day::text AS day, kind

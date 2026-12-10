@@ -34,10 +34,23 @@ With **freeze on breach** on, the first breach refuses every check until you lif
 | `over_payment_cap` | it's over the per-payment limit |
 | `over_daily_cap` | it's over the daily limit (days are UTC) |
 | `over_hourly_limit` | it's over the payments allowed in any hour (optional) |
+| `unconfirmed_record` | it relies on a vendor account, invoice or refund you haven't [confirmed](#confirming-records) yet |
 
 Accounts can be bank accounts or wallet addresses. Base58 addresses, such as Solana wallets, are compared case-sensitively; everything else ignores case and spaces.
 
 **Payments with no invoices.** Turn **Match invoices** off on the Rules tab. A payment then needs only a vendor on your list and to stay within your limits. A reference is optional, and is paid to an account only once.
+
+## Confirming records
+
+The rules trust your records: the vendor master, approved invoices and approved refunds. Someone who can write one of them can get a payment through without breaking any other rule, for example by changing a vendor's account in a CSV import or getting a forged invoice approved.
+
+So every vendor account, invoice and refund you add or change starts unconfirmed. A payment that relies on one breaks `unconfirmed_record` until you confirm it. In Enforce mode, it's held.
+
+To confirm, open the account's page and press **Review** on the records waiting. Check each one, then prove it's you again: a passkey or an emailed code if you signed in with email, or a wallet signature if you signed in with a wallet. Being signed in isn't enough. If you don't recognize a record, delete it instead.
+
+- Changing a vendor's name keeps it confirmed. Changing its account or card merchant doesn't, and neither does a bank change a finance ticket verified.
+- If a record changes after you open the review, confirming refuses it. Review it again.
+- Records added before this check existed count as confirmed.
 
 ## Set it up
 
@@ -46,7 +59,8 @@ Accounts can be bank accounts or wallet addresses. Base58 addresses, such as Sol
 3. Add your vendors, each with the bank account on file.
 4. Add the invoices you've approved for payment.
 5. For each bank change finance has verified (for example, by calling the number on file), open the vendor and add a ticket.
-6. Connect your agent, and start in **Monitor**. Switch to **Enforce** when the decisions look right.
+6. [Confirm](#confirming-records) the vendors and invoices you added.
+7. Connect your agent, and start in **Monitor**. Switch to **Enforce** when the decisions look right.
 
 ## Check a payment
 

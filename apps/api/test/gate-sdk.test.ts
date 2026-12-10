@@ -8,6 +8,7 @@ import { parseEvmDeployment, selfServeMessage, verifyGateReceipt } from "@bonded
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { createApi } from "../src/index.js";
 import { postgres } from "./postgres.js";
+import { confirmAll } from "./confirm-records.js";
 
 // The SDK's hosted gate client against the real API and database: the client an agent runs.
 
@@ -85,6 +86,8 @@ async function account(settings: Record<string, unknown> = {}) {
     { vendorId: "nimbus", reference: "NIM-1", amountUsd: 612.4 },
     owned,
   );
+  const confirm = { session: owned, owner, chainId: chain.deployment.chainId, nowMs: Date.now() };
+  await confirmAll(app, { base, ...confirm });
   const key = made.apiKey.key as string;
   return { base, gate: paymentGate({ apiKey: key, apiUrl: "http://api.test", fetch: toApi }) };
 }
@@ -219,6 +222,13 @@ describe("budgets through the SDK's gate client", () => {
       body: JSON.stringify({ invoiceMatching: false }),
     });
     expect(off.status).toBe(200);
+    await confirmAll(app, {
+      base,
+      session: owned,
+      owner,
+      chainId: chain.deployment.chainId,
+      nowMs: Date.now(),
+    });
     const key = made.apiKey.key as string;
     return {
       key,

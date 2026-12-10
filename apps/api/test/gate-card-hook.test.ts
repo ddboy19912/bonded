@@ -25,6 +25,7 @@ import {
   verifyLithicSignature,
 } from "../src/gate-card-hook.js";
 import { postgres } from "./postgres.js";
+import { confirmAll } from "./confirm-records.js";
 
 /**
  * Card hooks (gate-card-hook.ts): a card program the business runs asks the gate before each
@@ -126,6 +127,7 @@ async function account(settings: Record<string, unknown> = {}) {
     session,
   );
   expect(vendor.status).toBe(201);
+  await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
   return { id, session, base };
 }
 

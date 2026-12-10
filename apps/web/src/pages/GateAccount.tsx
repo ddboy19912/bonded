@@ -8,6 +8,7 @@ import { Alerts } from "../components/gate/alerts";
 import { Cards } from "../components/gate/cards";
 import { AccountStatus, ConfirmButton, limit } from "../components/gate/common";
 import { Connect } from "../components/gate/connect";
+import { WaitingRecords } from "../components/gate/confirm-records";
 import { Invoices } from "../components/gate/invoices";
 import { Keys } from "../components/gate/keys";
 import { SignedIn } from "../components/gate/owner";
@@ -125,6 +126,7 @@ function Detail({ account, session }: { account: Account; session: string }) {
         <Stat label="Most in one day" value={limit(account.maxDailyUsd)} />
       </div>
       {account.frozen && <Frozen account={account} session={session} />}
+      <WaitingRecords account={account} session={session} />
       <Tabs
         value={tab}
         onValueChange={(t) => setParams(t === "activity" ? {} : { tab: t }, { replace: true })}

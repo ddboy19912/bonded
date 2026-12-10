@@ -8,6 +8,7 @@ import {
   GATE_RULE_WORDS,
   verifyGateLogProof,
   verifyGateReceipt,
+  type GateConfirmRecord,
   type GateInput,
   type GateLogProof,
   type SignedGateReceipt,
@@ -136,6 +137,10 @@ export interface GateVendor {
   id: string;
   name: string;
   account: string;
+  /** The card merchant on file; only in the vendor list, not in a mandate. */
+  cardMerchant?: { name: string; networkId: string; key: string } | null;
+  /** When the owner confirmed the payee details; null while unconfirmed. Not in a mandate. */
+  confirmedAt?: string | null;
 }
 
 export interface GateMandateVersion {
@@ -201,7 +206,34 @@ export interface GateInvoice {
   reference: string;
   amountCents: number;
   createdAt: string;
+  /** When the owner confirmed it; null while unconfirmed. */
+  confirmedAt?: string | null;
 }
+
+/** A customer refund finance approved: this account, this reference, this amount. */
+export interface GateRefund {
+  id: string;
+  reference: string;
+  name: string;
+  account: string;
+  amountCents: number;
+  reason: string;
+  createdAt: string;
+  confirmedAt?: string | null;
+}
+
+/** Records waiting for the owner's confirmation (GATE.md, "Confirming records"). */
+export interface GateUnconfirmed {
+  vendors: GateVendor[];
+  invoices: GateInvoice[];
+  refunds: GateRefund[];
+}
+
+/** How the owner proves it is them when confirming. */
+export type GateConfirmProof =
+  | { method: "email-code"; code: string }
+  | { method: "passkey"; response: unknown }
+  | { method: "wallet"; timestamp: number; signature: string };
 
 /** A bank change finance verified out of band. `usedBy` is the decision that applied it. */
 export interface GateTicket {
@@ -355,7 +387,9 @@ export const gateApi = {
   addVendor: (
     session: string,
     id: string,
-    vendor: GateVendor & { cardMerchant?: { name: string; networkId: string } },
+    vendor: Pick<GateVendor, "id" | "name" | "account"> & {
+      cardMerchant?: { name: string; networkId: string };
+    },
   ) => request<GateVendor>(`${account(id)}/vendors`, send(session, "POST", vendor)),
   /** GET …/invoices: approved invoices, newest first. */
   invoices: (session: string, id: string) =>
@@ -386,6 +420,21 @@ export const gateApi = {
     request<{ deleted: true }>(
       `${account(id)}/tickets/${encodeURIComponent(itemId)}`,
       send(session, "DELETE"),
+    ),
+  /** GET …/unconfirmed: records waiting for the owner's confirmation. */
+  unconfirmed: (session: string, id: string) =>
+    request<GateUnconfirmed>(`${account(id)}/unconfirmed`, bearer(session)),
+  /** POST …/confirm/start: an email code sent, or passkey options for this account's passkeys. */
+  confirmStart: <T = { sent: true }>(
+    session: string,
+    id: string,
+    method: "email-code" | "passkey",
+  ) => request<T>(`${account(id)}/confirm/start`, send(session, "POST", { method })),
+  /** POST …/confirm: the records as the owner saw them, and the proof. All or none. */
+  confirm: (session: string, id: string, records: GateConfirmRecord[], proof: GateConfirmProof) =>
+    request<{ confirmed: number; by: string }>(
+      `${account(id)}/confirm`,
+      send(session, "POST", { records, proof }),
     ),
   /** GET …/keys: the account's API keys, revoked ones too. */
   keys: (session: string, id: string) =>

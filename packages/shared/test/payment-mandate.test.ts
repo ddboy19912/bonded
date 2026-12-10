@@ -264,7 +264,9 @@ describe("payment mandate: payments with no invoice", () => {
       "skipped_gate",
       "blocked_merchant",
       "over_budget",
+      "unconfirmed_record",
     ]);
+    expect(PAYMENT_RULES).not.toContain("unconfirmed_record");
     expect(PAYMENT_RULES).not.toContain("skipped_gate");
     expect(PAYMENT_RULES).not.toContain("blocked_merchant");
     for (const rule of GATE_RULES) expect(GATE_RULE_WORDS[rule]).toBeTruthy();

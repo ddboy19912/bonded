@@ -75,6 +75,33 @@ ${escapeHtml(footnote)}<br><br>Bonded &middot; <a href="${SITE}" style="color:${
 </html>`;
 }
 
+/**
+ * The code that confirms gate records (apps/api/GATE.md, "Confirming records"). Says what it
+ * does, so a code nobody asked for reads as a warning, not a sign-in.
+ */
+export function confirmCodeEmail(code: string, minutes = 10): EmailMessage {
+  if (!/^\d{6}$/.test(code)) throw new Error("a confirmation code is 6 digits");
+  const subject = `${code} confirms your payment gate records`;
+  const lasts = `It works once, for ${minutes} minutes.`;
+  const footnote =
+    "You got this because someone signed in to your Bonded payment gate asked to confirm vendor, invoice or refund records. If it wasn't you, don't use the code, and sign out of Bonded everywhere.";
+  const body = `<h1 style="margin:0 0 8px;font:600 22px/30px ${FONT};color:${INK};">Confirm your records</h1>
+<p style="margin:0 0 24px;font:15px/24px ${FONT};color:${BODY};">Enter this code on Bonded to confirm the payment gate records you checked. Payments that rely on them can then go through.</p>
+<div style="background:#f0f4ff;border:1px solid #d6e0ff;border-radius:12px;padding:20px 0 20px 10px;text-align:center;font:600 34px/40px ${MONO};letter-spacing:10px;color:${BRAND};">${code}</div>
+<p style="margin:24px 0 0;font:14px/22px ${FONT};color:${BODY};">${lasts}</p>`;
+  return {
+    subject,
+    text: [
+      `Your Bonded confirmation code is ${code}.`,
+      "",
+      `Enter it on Bonded to confirm the payment gate records you checked. ${lasts}`,
+      "",
+      footnote,
+    ].join("\n"),
+    html: emailLayout({ title: subject, preheader: `${code}. ${lasts}`, body, footnote }),
+  };
+}
+
 /** The email-sign-in code (docs/ACCOUNTS.md). The code leads the subject, so it shows in a notification. */
 export function signInCodeEmail(code: string, minutes = 10): EmailMessage {
   if (!/^\d{6}$/.test(code)) throw new Error("a sign-in code is 6 digits");
