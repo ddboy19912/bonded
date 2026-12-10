@@ -5,7 +5,11 @@ import {
 } from "@simplewebauthn/browser";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Mail, Wallet } from "lucide-react";
-import { gateConfirmMessage, type GateConfirmRecord } from "@bondedhq/shared";
+import {
+  GATE_CONFIRM_MAX_RECORDS,
+  gateConfirmMessage,
+  type GateConfirmRecord,
+} from "@bondedhq/shared";
 import { deployment } from "../../config";
 import {
   dollars,
@@ -38,6 +42,20 @@ const recordsOf = (w: GateUnconfirmed): GateConfirmRecord[] => [
 
 const countOf = (w: GateUnconfirmed | undefined) =>
   w ? w.vendors.length + w.invoices.length + w.refunds.length : 0;
+
+/**
+ * The first records one confirmation can take (the API takes at most `GATE_CONFIRM_MAX_RECORDS`,
+ * while up to that many of each kind can wait): vendors first, then invoices, then refunds.
+ */
+function firstBatch(w: GateUnconfirmed): GateUnconfirmed {
+  let room = GATE_CONFIRM_MAX_RECORDS;
+  const take = <T,>(list: T[]) => {
+    const part = list.slice(0, room);
+    room -= part.length;
+    return part;
+  };
+  return { vendors: take(w.vendors), invoices: take(w.invoices), refunds: take(w.refunds) };
+}
 
 /** Said at the top of the account when records wait: what is held, and the way to confirm. */
 export function WaitingRecords({ account, session }: { account: GateAccount; session: string }) {
@@ -104,6 +122,8 @@ function ConfirmModal({
   session: string;
   waiting: GateUnconfirmed;
 }) {
+  const shown = firstBatch(waiting);
+  const more = countOf(waiting) - countOf(shown);
   const owner = useOwnerSession();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<"passkey" | "code" | "confirm" | "wallet">();
@@ -113,7 +133,9 @@ function ConfirmModal({
   const isAccount = Boolean(owner.session?.account);
   const names = new Map(waiting.vendors.map((v) => [v.id, v.name]));
   // The records as shown: what the owner confirms is exactly what they looked at.
-  const records = recordsOf(waiting);
+  const records = recordsOf(shown);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["gate-unconfirmed", session, account.id] });
 
   const run = async (what: typeof busy, step: () => Promise<void>) => {
     setBusy(what);
@@ -127,8 +149,12 @@ function ConfirmModal({
     }
   };
   const finish = async (proof: GateConfirmProof) => {
-    await gateApi.confirm(session, account.id, records, proof);
-    await queryClient.invalidateQueries({ queryKey: ["gate-unconfirmed", session, account.id] });
+    // A refusal (a record changed or gone since the list loaded) refreshes the list too.
+    await gateApi.confirm(session, account.id, records, proof).catch(async (e: unknown) => {
+      await refresh();
+      throw e;
+    });
+    await refresh();
     setCodeSent(false);
     setCode("");
     onOpenChange(false);
@@ -172,14 +198,14 @@ function ConfirmModal({
       description="Confirm only what you or your team entered. If you don't recognize one, remove it instead."
     >
       <ul className="divide-y divide-line border-y border-line">
-        {waiting.vendors.map((v) => (
+        {shown.vendors.map((v) => (
           <Row
             key={`v-${v.id}`}
             what={`${v.name}: payee details`}
             detail={v.cardMerchant ? `${v.account} · card ${v.cardMerchant.name}` : v.account}
           />
         ))}
-        {waiting.invoices.map((i) => (
+        {shown.invoices.map((i) => (
           <Row
             key={`i-${i.id}`}
             what={`Invoice ${i.reference}`}
@@ -187,7 +213,7 @@ function ConfirmModal({
             amount={i.amountCents / 100}
           />
         ))}
-        {waiting.refunds.map((f) => (
+        {shown.refunds.map((f) => (
           <Row
             key={`r-${f.id}`}
             what={`Refund ${f.reference}${f.name ? ` to ${f.name}` : ""}`}
@@ -196,6 +222,11 @@ function ConfirmModal({
           />
         ))}
       </ul>
+      {more > 0 && (
+        <p className="mt-3 text-sm text-soft">
+          {`Showing ${countOf(shown)} of ${countOf(waiting)}. Confirm these, and the rest come up next.`}
+        </p>
+      )}
       <p className="mt-5 text-sm text-muted">
         {!isAccount
           ? "To confirm, sign once with your wallet."
