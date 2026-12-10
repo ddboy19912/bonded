@@ -1453,6 +1453,35 @@ describe("records to confirm", () => {
     await vi.waitFor(() => expect(screen.queryByText("2 records to confirm")).toBeNull());
   });
 
+  it("confirms at most what one confirmation takes, and refreshes the list after a refusal", async () => {
+    signedIn();
+    const invoices = Array.from({ length: 120 }, (_, n) => ({
+      ...waiting.invoices[0]!,
+      id: String(100 + n),
+      reference: `NIM-${100 + n}`,
+    }));
+    const unconfirmed = vi
+      .spyOn(gateApi, "unconfirmed")
+      .mockResolvedValue({ ...waiting, invoices });
+    const confirm = vi
+      .spyOn(gateApi, "confirm")
+      .mockRejectedValue(new Error("The vendor nimbus changed after you looked at it."));
+    showAccount();
+    expect(await screen.findByText("121 records to confirm")).toBeTruthy();
+    const modal = await press("Review");
+    expect(
+      within(modal).getByText("Showing 100 of 121. Confirm these, and the rest come up next."),
+    ).toBeTruthy();
+    expect(within(modal).queryByText("Invoice NIM-198")).toBeTruthy();
+    expect(within(modal).queryByText("Invoice NIM-199")).toBeNull();
+    const loads = unconfirmed.mock.calls.length;
+    fireEvent.click(within(modal).getByRole("button", { name: "Sign and confirm" }));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0]![2]).toHaveLength(100);
+    await vi.waitFor(() => expect(unconfirmed.mock.calls.length).toBeGreaterThan(loads));
+    expect(await within(modal).findByText(/changed after you looked at it/)).toBeTruthy();
+  });
+
   it("asks an email account for a code, then confirms with it", async () => {
     saveAccountSession(deployment.chainId, {
       session: "sess",
