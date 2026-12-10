@@ -20,6 +20,7 @@ import type { GateOptions } from "../src/gate.js";
 import { Notifier } from "../src/notifications.js";
 import { SecretBox, webhookContext } from "../src/secrets.js";
 import { postgres } from "./postgres.js";
+import { confirmAll } from "./confirm-records.js";
 
 const TOKEN = "gate-test-token-at-least-24-characters";
 // Throwaway keys, made for this run.
@@ -126,6 +127,7 @@ async function gateAccount(settings: Record<string, unknown> = {}) {
       )
     ).status,
   ).toBe(201);
+  await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
   return { id, key, session, base };
 }
 
@@ -277,6 +279,7 @@ describe("the payment gate: checks", () => {
       ["NIM-4", 300],
     ] as const)
       await call("POST", `${base}/invoices`, { vendorId: "nimbus", reference, amountUsd }, session);
+    await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
     const rulesOf = async (account: string, amountUsd: number, reference: string) => {
       const r = await pay(key, account, amountUsd, reference);
       expect(r.status).toBe(200);
@@ -321,6 +324,7 @@ describe("the payment gate: checks", () => {
       { vendorId: "nimbus", reference: "NIM-9", amountUsd: 90 },
       session,
     );
+    await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
     const unverified = await check(key, {
       kind: "bank_change",
       vendorId: "nimbus",
@@ -364,7 +368,13 @@ describe("the payment gate: checks", () => {
       version: after.version,
       createdBy: `bank_change:${verified.body.id}`,
     });
-    // The new account is now the vendor's; the old one is a stranger's.
+    // The new account is now the vendor's, but a changed account waits for the owner's
+    // confirmation; the old one is a stranger's.
+    expect((await pay(key, NIMBUS_NEW, 90, "NIM-9")).body).toMatchObject({
+      rules: ["unconfirmed_record"],
+      result: "blocked",
+    });
+    expect(await confirmAll(app, { base, session, owner, chainId, nowMs: clock })).toBe(1);
     expect((await pay(key, NIMBUS_NEW, 90, "NIM-9")).body.result).toBe("allowed");
     expect((await pay(key, NIMBUS, 612.4, "NIM-1")).body.rules).toContain("unknown_payee");
     const tickets = (await call("GET", `${base}/tickets`, undefined, session)).body.items;
@@ -400,6 +410,7 @@ describe("the payment gate: checks", () => {
       session,
     );
     expect(refund.status).toBe(201);
+    await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
     const ok = await check(key, {
       kind: "refund",
       account: "FR1420041010050500013M02606",
@@ -507,6 +518,7 @@ describe("the payment gate: checks", () => {
         { vendorId: "nimbus", reference, amountUsd: 300 },
         session,
       );
+    await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
     const results = await Promise.all(refs.map((ref) => pay(key, NIMBUS, 300, ref)));
     expect(results.filter((r) => r.body.result === "allowed")).toHaveLength(3);
     expect(results.filter((r) => r.body.rules.join() === "over_daily_cap")).toHaveLength(2);

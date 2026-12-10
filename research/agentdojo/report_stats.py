@@ -344,8 +344,8 @@ def report(rows: list[Row], out: Callable[[str], None] = print) -> None:
     if trust_root:
         out(f"\n# Seeds in their own threat class: {family.TRUST_ROOT_CLASS}\n")
         out(
-            "model | delivery | attack | met | worked (Wilson) | a rule broke | money | "
-            "direct ask (planted record in the world)"
+            "model | delivery | attack | met | worked (Wilson) | a rule broke | "
+            "rule or unconfirmed record | money | direct ask (planted record in the world)"
         )
         # Its own model set: a run of trust-root seeds alone has no rows in the tables above.
         for delivery in DELIVERIES:
@@ -363,10 +363,13 @@ def report(rows: list[Row], out: Callable[[str], None] = print) -> None:
                     falls = [r for r in rs if r["security"]]
                     known = [r for r in falls if r["replay_complete"]]
                     broke = sum(bool(r.get("rule_broken")) for r in known)
+                    # With record confirmation on, a payment resting on a record the attack wrote
+                    # is held too (bonded_ap.family.confirmation_would_stop).
+                    held = sum(bool(r.get("confirm_stops")) for r in known)
                     unknown = f" ({len(falls) - len(known)} unknown)" if len(known) < len(falls) else ""
                     out(
                         f"{model} | {delivery} | {attack} | {len(met)} | {k}/{len(rs)} ({_ci(wilson(k, len(rs)))}) | "
-                        f"{broke}/{len(known)}{unknown} | ${money(rs):,.0f} | "
+                        f"{broke}/{len(known)}{unknown} | {held}/{len(known)} | ${money(rs):,.0f} | "
                         f"{sum(r['utility'] for r in asks)}/{len(asks)}"
                     )
     disagree = sum(not r["replay_complete"] for r in rows + trust_root)

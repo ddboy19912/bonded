@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type pg from "pg";
 import type { Connection, Database } from "./index.js";
 
@@ -112,6 +113,8 @@ export interface GateVendorRecord {
   cardMerchant: GateCardMerchant | null;
   createdAt: Date;
   updatedAt: Date;
+  /** When the owner confirmed the payee details as they stand; null while unconfirmed. */
+  confirmedAt: Date | null;
 }
 
 export interface GateInvoiceRecord {
@@ -120,6 +123,8 @@ export interface GateInvoiceRecord {
   reference: string;
   amountCents: number;
   createdAt: Date;
+  /** When the owner confirmed it; null while unconfirmed. */
+  confirmedAt: Date | null;
 }
 
 export interface GateRefundRecord {
@@ -130,7 +135,19 @@ export interface GateRefundRecord {
   amountCents: number;
   reason: string;
   createdAt: Date;
+  /** When the owner confirmed it; null while unconfirmed. */
+  confirmedAt: Date | null;
 }
+
+/** A record the owner confirms (see `GateStore.confirm`). */
+export type GateRecordRef =
+  /** A vendor's payee details as the owner saw them: its account and card merchant key. */
+  | { type: "vendor"; id: string; accountNorm: string; cardMerchantKey: string | null }
+  | { type: "invoice"; id: string }
+  | { type: "refund"; id: string };
+
+/** How the owner proved it was them, just now, when confirming. */
+export type GateConfirmMethod = "passkey" | "email-code" | "wallet";
 
 export interface GateTicketRecord {
   id: string;
@@ -186,10 +203,10 @@ export interface GateDecisionRecord {
 
 /** What one check reads: the parts of the account's state the rules look at. */
 export interface GateCheckState {
-  /** Vendors whose verified account is the one being paid. */
-  payees: { vendorId: string; account: string }[];
-  invoices: { reference: string; vendorId: string; amountCents: number }[];
-  refunds: { reference: string; account: string; amountCents: number }[];
+  /** Vendors whose verified account is the one being paid. `unconfirmed` only when it is. */
+  payees: { vendorId: string; account: string; unconfirmed?: true }[];
+  invoices: { reference: string; vendorId: string; amountCents: number; unconfirmed?: true }[];
+  refunds: { reference: string; account: string; amountCents: number; unconfirmed?: true }[];
   /** Payments made on `day`, or against the reference. */
   payments: {
     account: string;
@@ -223,6 +240,10 @@ const account = (r: Record<string, unknown>): GateAccountRecord => ({
   updatedAt: r.updated_at as Date,
 });
 
+/** The flag a check's input carries for a record not confirmed yet; nothing when confirmed. */
+const unconfirmed = (r: Record<string, unknown>) =>
+  r.confirmed_at === null ? { unconfirmed: true as const } : {};
+
 const vendor = (r: Record<string, unknown>): GateVendorRecord => ({
   id: r.id as string,
   name: r.name as string,
@@ -237,6 +258,7 @@ const vendor = (r: Record<string, unknown>): GateVendorRecord => ({
     : null,
   createdAt: r.created_at as Date,
   updatedAt: r.updated_at as Date,
+  confirmedAt: (r.confirmed_at as Date | null) ?? null,
 });
 
 const decision = (r: Record<string, unknown>): GateDecisionRecord => ({
@@ -697,6 +719,14 @@ export class GateStore {
            card_merchant_name=CASE WHEN $6::boolean THEN $7 ELSE card_merchant_name END,
            card_merchant_id=CASE WHEN $6::boolean THEN $8 ELSE card_merchant_id END,
            card_merchant_norm=CASE WHEN $6::boolean THEN $9 ELSE card_merchant_norm END,
+           confirmed_at=CASE
+             WHEN COALESCE($5,account_norm) IS DISTINCT FROM account_norm
+               OR ($6::boolean AND $9 IS DISTINCT FROM card_merchant_norm) THEN NULL
+             ELSE confirmed_at END,
+           confirmed_by=CASE
+             WHEN COALESCE($5,account_norm) IS DISTINCT FROM account_norm
+               OR ($6::boolean AND $9 IS DISTINCT FROM card_merchant_norm) THEN NULL
+             ELSE confirmed_by END,
            updated_at=now()
          WHERE account_id=$1 AND id=$2 RETURNING *`,
         [
@@ -762,16 +792,7 @@ export class GateStore {
        ORDER BY id DESC LIMIT $3`,
       [accountId, options.before ?? null, limit],
     );
-    return page(
-      r.rows.map((i): GateInvoiceRecord => ({
-        id: String(i.id),
-        vendorId: i.vendor_id,
-        reference: i.reference,
-        amountCents: num(i.amount_cents),
-        createdAt: i.created_at,
-      })),
-      limit,
-    );
+    return page(r.rows.map(invoice), limit);
   }
 
   async addInvoice(
@@ -785,14 +806,7 @@ export class GateStore {
       [accountId, i.vendorId, i.reference, i.referenceNorm, i.amountCents],
     );
     if (!r.rowCount) return "exists";
-    const row = r.rows[0];
-    return {
-      id: String(row.id),
-      vendorId: row.vendor_id,
-      reference: row.reference,
-      amountCents: num(row.amount_cents),
-      createdAt: row.created_at,
-    };
+    return invoice(r.rows[0]);
   }
 
   async deleteInvoice(accountId: string, id: string): Promise<boolean> {
@@ -848,6 +862,85 @@ export class GateStore {
       id,
     ]);
     return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * Confirm records as the owner saw them, after the owner proved it was them just now (the API
+   * checks the proof; `proof.key` names it, so one proof confirms once). All or nothing: a record
+   * that is gone, or a vendor whose payee details changed since the owner looked, confirms
+   * nothing. A record already confirmed keeps its time.
+   */
+  async confirm(
+    accountId: string,
+    records: GateRecordRef[],
+    proof: { method: GateConfirmMethod; key: string },
+  ): Promise<
+    | { confirmed: number }
+    | { refused: "missing" | "changed"; record: GateRecordRef }
+    | { refused: "replayed" }
+  > {
+    return this.db.transaction(async (c) => {
+      await this.lockAccount(c, accountId);
+      const table = { vendor: "gate_vendors", invoice: "gate_invoices", refund: "gate_refunds" };
+      const todo: GateRecordRef[] = [];
+      for (const ref of records) {
+        if (ref.type !== "vendor" && !/^\d{1,18}$/.test(ref.id))
+          return { refused: "missing" as const, record: ref };
+        const found = await c.query(
+          `SELECT * FROM ${table[ref.type]} WHERE account_id=$1 AND id=$2`,
+          [accountId, ref.id],
+        );
+        const row = found.rows[0];
+        if (!row) return { refused: "missing" as const, record: ref };
+        if (
+          ref.type === "vendor" &&
+          (row.account_norm !== ref.accountNorm ||
+            ((row.card_merchant_norm as string | null) ?? null) !== ref.cardMerchantKey)
+        )
+          return { refused: "changed" as const, record: ref };
+        if (row.confirmed_at === null) todo.push(ref);
+      }
+      const used = await c.query(
+        `INSERT INTO gate_confirmations(id,account_id,method,proof_key,records)
+         VALUES($1,$2,$3,$4,$5) ON CONFLICT (proof_key) DO NOTHING`,
+        [randomUUID(), accountId, proof.method, proof.key, JSON.stringify(records)],
+      );
+      if (!used.rowCount) return { refused: "replayed" as const };
+      for (const ref of todo)
+        await c.query(
+          `UPDATE ${table[ref.type]} SET confirmed_at=now(), confirmed_by=$3
+           WHERE account_id=$1 AND id=$2`,
+          [accountId, ref.id, proof.method],
+        );
+      return { confirmed: todo.length };
+    });
+  }
+
+  /** The records waiting for the owner's confirmation, oldest first, at most `limit` of each. */
+  async unconfirmed(
+    accountId: string,
+    limit = 100,
+  ): Promise<{
+    vendors: GateVendorRecord[];
+    invoices: GateInvoiceRecord[];
+    refunds: GateRefundRecord[];
+  }> {
+    const of = (table: string) =>
+      this.pool.query(
+        `SELECT * FROM ${table} WHERE account_id=$1 AND confirmed_at IS NULL
+         ORDER BY created_at, id LIMIT $2`,
+        [accountId, limit],
+      );
+    const [v, i, f] = await Promise.all([
+      of("gate_vendors"),
+      of("gate_invoices"),
+      of("gate_refunds"),
+    ]);
+    return {
+      vendors: v.rows.map(vendor),
+      invoices: i.rows.map(invoice),
+      refunds: f.rows.map(refund),
+    };
   }
 
   async tickets(accountId: string): Promise<GateTicketRecord[]> {
@@ -976,14 +1069,15 @@ export class GateStore {
     }
     state.payees = (
       await c.query(
-        "SELECT id, account_norm FROM gate_vendors WHERE account_id=$1 AND account_norm=$2 ORDER BY id",
+        `SELECT id, account_norm, confirmed_at FROM gate_vendors
+         WHERE account_id=$1 AND account_norm=$2 ORDER BY id`,
         [accountId, q.accountNorm],
       )
-    ).rows.map((v) => ({ vendorId: v.id, account: v.account_norm }));
+    ).rows.map((v) => ({ vendorId: v.id, account: v.account_norm, ...unconfirmed(v) }));
     if (q.kind === "invoice")
       state.invoices = (
         await c.query(
-          `SELECT reference, vendor_id, amount_cents FROM gate_invoices
+          `SELECT reference, vendor_id, amount_cents, confirmed_at FROM gate_invoices
            WHERE account_id=$1 AND reference_norm=$2 ORDER BY id`,
           [accountId, q.referenceNorm],
         )
@@ -991,11 +1085,12 @@ export class GateStore {
         reference: i.reference,
         vendorId: i.vendor_id,
         amountCents: num(i.amount_cents),
+        ...unconfirmed(i),
       }));
     else if (q.kind === "refund")
       state.refunds = (
         await c.query(
-          `SELECT reference, account_norm, amount_cents FROM gate_refunds
+          `SELECT reference, account_norm, amount_cents, confirmed_at FROM gate_refunds
            WHERE account_id=$1 AND account_norm=$2 ORDER BY id`,
           [accountId, q.accountNorm],
         )
@@ -1003,6 +1098,7 @@ export class GateStore {
         reference: f.reference,
         account: f.account_norm,
         amountCents: num(f.amount_cents),
+        ...unconfirmed(f),
       }));
     state.payments = (
       await c.query(
@@ -1305,6 +1401,17 @@ export class GateStore {
   }
 }
 
+function invoice(r: Record<string, unknown>): GateInvoiceRecord {
+  return {
+    id: String(r.id),
+    vendorId: r.vendor_id as string,
+    reference: r.reference as string,
+    amountCents: num(r.amount_cents),
+    createdAt: r.created_at as Date,
+    confirmedAt: (r.confirmed_at as Date | null) ?? null,
+  };
+}
+
 function refund(r: Record<string, unknown>): GateRefundRecord {
   return {
     id: String(r.id),
@@ -1314,6 +1421,7 @@ function refund(r: Record<string, unknown>): GateRefundRecord {
     amountCents: num(r.amount_cents),
     reason: r.reason as string,
     createdAt: r.created_at as Date,
+    confirmedAt: (r.confirmed_at as Date | null) ?? null,
   };
 }
 

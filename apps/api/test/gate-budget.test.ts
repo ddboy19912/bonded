@@ -19,6 +19,7 @@ import { BUDGET_REPORT_GRACE_MS, sweepBudgets } from "../src/gate-budget.js";
 import { GateWatcher, type WalletReader } from "../src/gate-watch.js";
 import { Notifier } from "../src/notifications.js";
 import { postgres } from "./postgres.js";
+import { confirmAll } from "./confirm-records.js";
 
 const TOKEN = "gate-test-token-at-least-24-characters";
 const RECEIPT_KEY = generatePrivateKey();
@@ -82,6 +83,7 @@ async function gateAccount(settings: Record<string, unknown> = {}) {
   ).toBe(201);
   const r = await call("PUT", base, { invoiceMatching: false, ...settings }, session);
   expect(r.status).toBe(200);
+  await confirmAll(app, { base, session, owner, chainId, nowMs: clock });
   return { id, key, base };
 }
 

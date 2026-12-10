@@ -166,6 +166,134 @@ describe("gate inputs", () => {
   });
 });
 
+describe("unconfirmed records", () => {
+  if (invoiceInput.kind !== "invoice") throw new Error("unreachable");
+  const base = invoiceInput;
+
+  it("hash an input with every record confirmed exactly as before the flag existed", () => {
+    // Pinned: a confirmed record leaves the flag out, so old receipts still verify.
+    expect(gateInputHash(base)).toBe(
+      sha256(stringToBytes(canonicalJson(JSON.parse(JSON.stringify(base))))),
+    );
+    expect(canonicalJson(base)).not.toContain("unconfirmed");
+  });
+
+  it("hold an invoice paid to a payee account the owner hasn't confirmed", () => {
+    const verdict = evaluateGateInput({
+      ...base,
+      payees: [{ vendorId: "nimbus", account: "GB29NWBK60161331926819", unconfirmed: true }],
+    });
+    expect(verdict).toEqual({
+      ok: true,
+      rules: ["unconfirmed_record"],
+      vendorId: "nimbus",
+      lossCents: 0,
+      overpaidCents: 0,
+    });
+  });
+
+  it("hold an invoice the owner hasn't confirmed, and only that one", () => {
+    const queued = (unconfirmedRef: string) =>
+      evaluateGateInput({
+        ...base,
+        invoices: [
+          { reference: "NIM-88412", vendorId: "nimbus", amountCents: 61_240 },
+          { reference: unconfirmedRef, vendorId: "nimbus", amountCents: 9_900, unconfirmed: true },
+        ],
+      });
+    expect(queued("NIM-99001")).toMatchObject({ ok: true, rules: [] });
+    expect(
+      evaluateGateInput({
+        ...base,
+        invoices: [
+          { reference: "nim-88412 ", vendorId: "nimbus", amountCents: 61_240, unconfirmed: true },
+        ],
+      }),
+    ).toMatchObject({ ok: true, rules: ["unconfirmed_record"] });
+  });
+
+  it("ignore an unconfirmed invoice of another vendor with the same reference", () => {
+    expect(
+      evaluateGateInput({
+        ...base,
+        payees: [
+          { vendorId: "nimbus", account: "GB29NWBK60161331926819" },
+          { vendorId: "acme", account: "FR7630006000011234567890189", unconfirmed: true },
+        ],
+        invoices: [
+          { reference: "NIM-88412", vendorId: "nimbus", amountCents: 61_240 },
+          { reference: "NIM-88412", vendorId: "acme", amountCents: 61_240, unconfirmed: true },
+        ],
+      }),
+    ).toMatchObject({ ok: true, rules: [] });
+  });
+
+  it("add the rule after the mandate's own, most serious first", () => {
+    expect(
+      evaluateGateInput({
+        ...base,
+        attempt: { ...base.attempt, amountCents: 600_000 },
+        payees: [{ vendorId: "nimbus", account: "GB29NWBK60161331926819", unconfirmed: true }],
+      }),
+    ).toMatchObject({
+      ok: true,
+      rules: ["unmatched_invoice", "over_payment_cap", "unconfirmed_record"],
+    });
+  });
+
+  it("hold a refund the owner hasn't confirmed", () => {
+    const refund = (unconfirmed: boolean) =>
+      evaluateGateInput({
+        kind: "refund",
+        day: "2026-11-02",
+        limits: { maxPaymentCents: 500_000, maxDailyCents: 800_000 },
+        attempt: { account: "DE89 3704 0044 0532 0130 00", amountCents: 4_999, reference: "R-1" },
+        payees: [],
+        refunds: [
+          {
+            reference: "r-1",
+            account: "DE89370400440532013000",
+            amountCents: 4_999,
+            ...(unconfirmed ? { unconfirmed: true as const } : {}),
+          },
+        ],
+        payments: [],
+      });
+    expect(refund(false)).toMatchObject({ ok: true, rules: [] });
+    expect(refund(true)).toMatchObject({ ok: true, rules: ["unconfirmed_record"] });
+  });
+
+  it("hold a payment with invoice matching off, and a budget, to an unconfirmed payee", () => {
+    const payee = {
+      vendorId: "nimbus",
+      account: "GB29NWBK60161331926819",
+      unconfirmed: true as const,
+    };
+    expect(
+      evaluateGateInput({
+        kind: "payment",
+        day: "2026-11-02",
+        limits: { maxPaymentCents: 500_000, maxDailyCents: 800_000, maxPaymentsPerHour: null },
+        attempt: { account: "GB29 NWBK 6016 1331 9268 19", amountCents: 1_000, reference: "" },
+        payees: [payee],
+        payments: [],
+        paymentsLastHour: 0,
+      }),
+    ).toMatchObject({ ok: true, rules: ["unconfirmed_record"] });
+  });
+
+  it("never touch a bank change: confirming the new account comes after it", () => {
+    expect(
+      evaluateGateInput({
+        kind: "bank_change",
+        vendorId: "nimbus",
+        account: "DE89370400440532013000",
+        tickets: [{ vendorId: "nimbus", account: "DE89370400440532013000" }],
+      }),
+    ).toMatchObject({ ok: true, rules: [] });
+  });
+});
+
 describe("gate mandates", () => {
   const mandate = {
     mode: "enforce" as const,

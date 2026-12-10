@@ -19,7 +19,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { deployment } from "../config";
 import { ApiError } from "../lib/api";
-import { saveSession } from "../lib/connect";
+import { clearAccountSession, saveAccountSession, saveSession } from "../lib/connect";
 import {
   decisionTitle,
   exactDollars,
@@ -282,6 +282,7 @@ beforeEach(() => {
     next: null,
   });
   vi.spyOn(gateApi, "tickets").mockResolvedValue({ items: [] });
+  vi.spyOn(gateApi, "unconfirmed").mockResolvedValue({ vendors: [], invoices: [], refunds: [] });
   vi.spyOn(gateApi, "budgets").mockResolvedValue({ items: [], next: null });
   vi.spyOn(gateApi, "cardHooks").mockResolvedValue({ items: [] });
   vi.spyOn(gateApi, "keys").mockResolvedValue({
@@ -1380,5 +1381,131 @@ describe("parseUsd", () => {
     expect(parseUsd("612.40")).toBe(612.4);
     expect(parseUsd("$5,000")).toBe(5000);
     for (const bad of ["", "0", "-5", "1.234", "abc", "1e3"]) expect(parseUsd(bad)).toBeNull();
+  });
+});
+
+describe("records to confirm", () => {
+  const waiting = {
+    vendors: [
+      {
+        id: "nimbus",
+        name: "Nimbus Cloud",
+        account: "LT12 1000 0111 0100 1000",
+        cardMerchant: null,
+        confirmedAt: null,
+      },
+    ],
+    invoices: [
+      {
+        id: "41",
+        vendorId: "nimbus",
+        reference: "NIM-2",
+        amountCents: 98_000,
+        createdAt: `${DAY}T09:30:00Z`,
+        confirmedAt: null,
+      },
+    ],
+    refunds: [],
+  };
+
+  it("shows a vendor just added as waiting, without a reload", async () => {
+    signedIn();
+    vi.spyOn(gateApi, "unconfirmed")
+      .mockResolvedValueOnce({ vendors: [], invoices: [], refunds: [] })
+      .mockResolvedValue({ ...waiting, invoices: [] });
+    vi.spyOn(gateApi, "addVendor").mockResolvedValue({
+      id: "nimbus",
+      name: "Nimbus Cloud",
+      account: "LT12 1000 0111 0100 1000",
+    });
+    showAccount("vendors");
+    expect(await screen.findByText("Nimbus Cloud")).toBeTruthy();
+    expect(screen.queryByText(/to confirm$/)).toBeNull();
+    const modal = await press("Add a vendor");
+    fill(modal, "Vendor", "Nimbus Cloud");
+    fill(modal, "Verified bank account", "LT12 1000 0111 0100 1000");
+    fireEvent.click(within(modal).getByRole("button", { name: "Add vendor" }));
+    expect(await screen.findByText("1 record to confirm")).toBeTruthy();
+  });
+
+  it("says payments are held, lists what waits, and confirms it with one wallet signature", async () => {
+    signedIn();
+    vi.spyOn(gateApi, "unconfirmed")
+      .mockResolvedValueOnce(waiting)
+      .mockResolvedValue({ vendors: [], invoices: [], refunds: [] });
+    const confirm = vi.spyOn(gateApi, "confirm").mockResolvedValue({ confirmed: 2, by: "wallet" });
+    showAccount();
+    expect(await screen.findByText("2 records to confirm")).toBeTruthy();
+    expect(screen.getByText(/held until you check and confirm them/)).toBeTruthy();
+    const modal = await press("Review");
+    expect(within(modal).getByText("Nimbus Cloud: payee details")).toBeTruthy();
+    expect(within(modal).getByText("LT12 1000 0111 0100 1000")).toBeTruthy();
+    expect(within(modal).getByText("Invoice NIM-2")).toBeTruthy();
+    fireEvent.click(within(modal).getByRole("button", { name: "Sign and confirm" }));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    const [, id, records, proof] = confirm.mock.calls[0]!;
+    expect(id).toBe(ACCOUNT_ID);
+    expect(records).toEqual([
+      { type: "vendor", id: "nimbus", account: "LT12 1000 0111 0100 1000", cardMerchantKey: null },
+      { type: "invoice", id: "41" },
+    ]);
+    expect(proof).toMatchObject({ method: "wallet", signature: "0x5151" });
+    await vi.waitFor(() => expect(screen.queryByText("2 records to confirm")).toBeNull());
+  });
+
+  it("confirms at most what one confirmation takes, and refreshes the list after a refusal", async () => {
+    signedIn();
+    const invoices = Array.from({ length: 120 }, (_, n) => ({
+      ...waiting.invoices[0]!,
+      id: String(100 + n),
+      reference: `NIM-${100 + n}`,
+    }));
+    const unconfirmed = vi
+      .spyOn(gateApi, "unconfirmed")
+      .mockResolvedValue({ ...waiting, invoices });
+    const confirm = vi
+      .spyOn(gateApi, "confirm")
+      .mockRejectedValue(new Error("The vendor nimbus changed after you looked at it."));
+    showAccount();
+    expect(await screen.findByText("121 records to confirm")).toBeTruthy();
+    const modal = await press("Review");
+    expect(
+      within(modal).getByText("Showing 100 of 121. Confirm these, and the rest come up next."),
+    ).toBeTruthy();
+    expect(within(modal).queryByText("Invoice NIM-198")).toBeTruthy();
+    expect(within(modal).queryByText("Invoice NIM-199")).toBeNull();
+    const loads = unconfirmed.mock.calls.length;
+    fireEvent.click(within(modal).getByRole("button", { name: "Sign and confirm" }));
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(confirm.mock.calls[0]![2]).toHaveLength(100);
+    await vi.waitFor(() => expect(unconfirmed.mock.calls.length).toBeGreaterThan(loads));
+    expect(await within(modal).findByText(/changed after you looked at it/)).toBeTruthy();
+  });
+
+  it("asks an email account for a code, then confirms with it", async () => {
+    saveAccountSession(deployment.chainId, {
+      session: "sess",
+      wallet: WALLET,
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+      account: { email: "ap@example.com" },
+    });
+    vi.spyOn(gateApi, "unconfirmed").mockResolvedValue(waiting);
+    const start = vi.spyOn(gateApi, "confirmStart").mockResolvedValue({ sent: true });
+    const confirm = vi
+      .spyOn(gateApi, "confirm")
+      .mockResolvedValue({ confirmed: 2, by: "email-code" });
+    showAccount();
+    const modal = await press("Review");
+    expect(within(modal).queryByRole("button", { name: "Sign and confirm" })).toBeNull();
+    fireEvent.click(within(modal).getByRole("button", { name: "Email me a code" }));
+    await vi.waitFor(() => expect(start).toHaveBeenCalledWith("sess", ACCOUNT_ID, "email-code"));
+    fireEvent.change(await within(modal).findByLabelText("Code from the email"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(within(modal).getByRole("button", { name: "Confirm" }));
+    await vi.waitFor(() =>
+      expect(confirm.mock.calls[0]![3]).toEqual({ method: "email-code", code: "123456" }),
+    );
+    clearAccountSession(deployment.chainId);
   });
 });

@@ -20,10 +20,11 @@ async function agent(id: number, config: unknown = remote, enabled = true) {
 }
 const hello = { runnerVersion: "0.1.0", mode: "tools" };
 /**
- * The migrations' numbers: 0001 to 0040 (0034 the preview's world, 0035 its tool names, 0036 drops
- * Agent URL secrets, 0037 hosted agents, 0038 their daily spending, 0039 email and passkey accounts, 0040 shared preview reports).
+ * The migrations' numbers: 0001 to 0042 (0034 the preview's world, 0035 its tool names, 0036 drops
+ * Agent URL secrets, 0037 hosted agents, 0038 their daily spending, 0039 email and passkey accounts, 0040 shared preview reports,
+ * 0041 preview removal, 0042 gate record confirmation).
  */
-const MIGRATIONS = [...Array.from({ length: 41 }, (_, i) => i + 1)];
+const MIGRATIONS = [...Array.from({ length: 42 }, (_, i) => i + 1)];
 
 beforeAll(async () => {
   pg = await postgres();
@@ -76,6 +77,7 @@ describe("migrations 0014 to 0040", () => {
       "gate_budget_spends",
       "gate_budgets",
       "gate_card_hooks",
+      "gate_confirmations",
       "gate_decisions",
       "gate_invoices",
       "gate_log_roots",

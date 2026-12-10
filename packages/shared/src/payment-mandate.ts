@@ -27,6 +27,7 @@ export const GATE_RULES = [
   "skipped_gate",
   "blocked_merchant",
   "over_budget",
+  "unconfirmed_record",
 ] as const;
 export type GateRule = (typeof GATE_RULES)[number];
 
@@ -47,6 +48,7 @@ export const GATE_RULE_WORDS: Record<GateRule, string> = {
   skipped_gate: "it was paid with no check first",
   blocked_merchant: "the merchant deals in cash, money orders or gambling",
   over_budget: "it spent beyond its budget",
+  unconfirmed_record: "it relies on a record the owner hasn't confirmed yet",
 };
 
 export interface PaymentLimits {
@@ -65,6 +67,12 @@ export interface GeneralPaymentLimits extends PaymentLimits {
 export interface KnownPayee {
   vendorId: string;
   account: string;
+  /**
+   * The gate only: the account was added or changed and the owner hasn't confirmed it yet on a
+   * second channel (`unconfirmed_record`). Left out when confirmed, so an input hashes as it did
+   * before records could be unconfirmed. The mandate's rules ignore it.
+   */
+  unconfirmed?: true;
 }
 
 /** An invoice the business has approved for payment. */

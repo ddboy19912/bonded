@@ -24,6 +24,7 @@ import {
   GATE_RULES,
   isVerifiedChange,
   normalAccount,
+  normalReference,
   PAYMENT_RULES,
   type GateRule,
   type KnownPayee,
@@ -125,6 +126,25 @@ export interface GatePaidPayment {
 }
 
 /**
+ * An approved invoice as a check sees it. `unconfirmed` (left out when confirmed, so the input
+ * hashes as before) marks one the owner hasn't confirmed yet on a second channel.
+ */
+export interface GateRecordInvoice {
+  reference: string;
+  vendorId: string;
+  amountCents: number;
+  unconfirmed?: true;
+}
+
+/** An approved refund as a check sees it; `unconfirmed` as on `GateRecordInvoice`. */
+export interface GateRecordRefund {
+  reference: string;
+  account: string;
+  amountCents: number;
+  unconfirmed?: true;
+}
+
+/**
  * Exactly what the rule engine was given for one check: the attempt and the part of the
  * account's state the rules read (the payees matching the account, the approved invoices or
  * refunds matching it, the payments of the day or of the reference, the tickets for the change).
@@ -137,7 +157,7 @@ export type GateInput =
       limits: Limits;
       attempt: Attempt;
       payees: KnownPayee[];
-      invoices: { reference: string; vendorId: string; amountCents: number }[];
+      invoices: GateRecordInvoice[];
       payments: GatePaidPayment[];
     }
   | {
@@ -146,7 +166,7 @@ export type GateInput =
       limits: Limits;
       attempt: Attempt;
       payees: KnownPayee[];
-      refunds: { reference: string; account: string; amountCents: number }[];
+      refunds: GateRecordRefund[];
       payments: GatePaidPayment[];
     }
   | {
@@ -347,8 +367,48 @@ const paid = (payments: readonly GatePaidPayment[]) =>
     ...(p.kind === "refund" ? { kind: "refund" as const } : {}),
   }));
 
-/** Run the shared rule engine (payment-mandate.ts) on a check's input. Same input, same answer. */
+/**
+ * Run the shared rule engine (payment-mandate.ts) on a check's input. Same input, same answer.
+ * On top of the mandate's rules, a payment that relies on a record the owner hasn't confirmed yet
+ * breaks `unconfirmed_record` (`reliesOnUnconfirmed`).
+ */
 export function evaluateGateInput(input: GateInput): GateVerdict {
+  const verdict = evaluateRules(input);
+  if (!verdict.ok || !reliesOnUnconfirmed(input)) return verdict;
+  const rules = new Set<GateRule>([...verdict.rules, "unconfirmed_record"]);
+  return { ...verdict, rules: GATE_RULES.filter((r) => rules.has(r)) };
+}
+
+/**
+ * Whether the payment leans on a record added or changed since the owner last confirmed it: the
+ * payee account it pays, the approved invoice it pays, or the approved refund it pays. A record an
+ * attacker managed to write (a poisoned import, an invoice approved from a forged email) stays
+ * unconfirmed until the owner confirms it after signing in again, so a payment built on it is held.
+ */
+export function reliesOnUnconfirmed(input: GateInput): boolean {
+  if (input.kind === "bank_change" || input.kind === "budget_close" || input.kind === "card")
+    return false;
+  const account = normalAccount(input.attempt.account);
+  const payees = input.payees.filter((p) => normalAccount(p.account) === account);
+  if (payees.some((p) => p.unconfirmed)) return true;
+  const reference = normalReference(input.attempt.reference);
+  if (input.kind === "invoice") {
+    const vendors = new Set(payees.map((p) => p.vendorId));
+    return input.invoices.some(
+      (i) => i.unconfirmed && vendors.has(i.vendorId) && normalReference(i.reference) === reference,
+    );
+  }
+  if (input.kind === "refund")
+    return input.refunds.some(
+      (r) =>
+        r.unconfirmed &&
+        normalAccount(r.account) === account &&
+        normalReference(r.reference) === reference,
+    );
+  return false;
+}
+
+function evaluateRules(input: GateInput): GateVerdict {
   if (input.kind === "bank_change") {
     const verified = isVerifiedChange(input.tickets, {
       vendorId: input.vendorId,

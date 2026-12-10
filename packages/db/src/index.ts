@@ -759,6 +759,7 @@ export class Database {
       "0039_accounts.sql",
       "0040_preview_shares.sql",
       "0041_preview_remove.sql",
+      "0042_record_confirmation.sql",
     ];
     await this.transaction(async (c) => {
       await c.query("SELECT pg_advisory_xact_lock(7001)");
@@ -2605,7 +2606,7 @@ export class Database {
 
   async createPasskeyChallenge(p: {
     challenge: string;
-    purpose: "register" | "sign-in";
+    purpose: "register" | "sign-in" | "confirm";
     accountId?: string;
     ttlMs: number;
   }): Promise<void> {
@@ -2622,7 +2623,7 @@ export class Database {
    */
   async usePasskeyChallenge(
     challenge: string,
-    purpose: "register" | "sign-in",
+    purpose: "register" | "sign-in" | "confirm",
     accountId?: string,
   ): Promise<string | undefined> {
     const r = await this.pool.query(

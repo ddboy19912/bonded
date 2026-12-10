@@ -43,6 +43,9 @@ Owner (wallet session):
 | `GET`, `POST /gate/accounts/:id/refunds`, `DELETE .../refunds/:itemId` | Approved refunds: `{ reference, account, amountUsd, name?, reason? }` |
 | `GET`, `POST /gate/accounts/:id/tickets`, `DELETE .../tickets/:itemId` | Verified bank-change tickets: `{ id, vendorId, account, verifiedBy }`; `GET` also shows `usedBy`, the decision that applied it |
 | `GET`, `POST /gate/accounts/:id/payments` | Payments made; `POST` imports one made before the gate (`{ kind?, account, amountUsd, reference, day }`) so the duplicate and daily rules count it |
+| `GET /gate/accounts/:id/unconfirmed` | Vendors, invoices and refunds waiting for the owner's confirmation (below) |
+| `POST /gate/accounts/:id/confirm/start` | For an email account: `{ method: "email-code" }` emails a code; `{ method: "passkey" }` returns options only this account's passkeys can answer |
+| `POST /gate/accounts/:id/confirm` | Confirm records: `{ records, proof }` (below). All of them, or none |
 | `GET /gate/accounts/:id/decisions`, `.../decisions/:decisionId` | The decision log, as below |
 | `GET /gate/accounts/:id/usage?days=30` | The meter: checks per UTC day |
 
@@ -174,6 +177,43 @@ an earlier decision, so keep it from the first answer) and `receipt`.
   (`payment_blocked`), a breach Monitor let through (`payment_breach`) and a freeze
   (`gate_frozen`). The webhook body is `{ type, dedupeKey, gateAccountId, message, code, fix?,
   details?, at }`; each type can be muted like the others.
+
+## Confirming records
+
+The rules trust the account's records. A vendor's account (and card merchant), an approved invoice
+and an approved refund each carry `confirmedAt`. A record added, or a vendor whose account or card
+merchant changes (by `PUT` or by a verified bank change), has `confirmedAt: null`. Rows that
+existed before migration 0042 count as confirmed (`confirmed_by = 'before-confirmation'`).
+
+A check that relies on an unconfirmed record breaks `unconfirmed_record`, a gate-only rule (not in
+`PAYMENT_RULES`, so no rating changes): the payee account paid, the invoice paid (same vendor and
+reference), or the refund paid (same account and reference). The input carries `unconfirmed: true`
+on each such payee, invoice or refund, left out when confirmed so older inputs hash as before; the
+rules re-run from the input give the same answer (`reliesOnUnconfirmed` in
+`packages/shared/src/gate-receipt.ts`). Budgets and card hooks read the same flag on payees.
+
+A session alone can't confirm: whoever wrote the record may hold one. `POST .../confirm` takes the
+records as the owner saw them and a fresh proof:
+
+```json
+{ "records": [
+    { "type": "vendor", "id": "nimbus", "account": "GB29 NWBK 6016 1331 9268 19", "cardMerchantKey": null },
+    { "type": "invoice", "id": "41" },
+    { "type": "refund", "id": "7" } ],
+  "proof": { "method": "email-code", "code": "123456" } }
+```
+
+- `email-code`: from `confirm/start`, sent to the account's address. It hashes apart from sign-in
+  codes, so neither works as the other.
+- `passkey`: the browser's answer to `confirm/start`'s options (a `confirm` challenge, five
+  minutes, this account's passkeys only).
+- `wallet`: `{ timestamp, signature }`, the owner's wallet signing `gateConfirmMessage`
+  (`packages/shared/src/gate-confirm.ts`), which names the chain, wallet, gate account and every
+  record. Accepted for 10 minutes.
+
+Each proof confirms once (`gate_confirmations.proof_key`, which also keeps the audit trail). A
+vendor whose account or card merchant no longer matches what was sent is refused (409) and nothing
+is confirmed; a record that's gone is a 404.
 
 From an agent, `paymentGate` in `@bondedhq/sdk` wraps this route: it fails closed, checks each
 receipt, and works as the `guard` for `guardPayments` and the framework helpers

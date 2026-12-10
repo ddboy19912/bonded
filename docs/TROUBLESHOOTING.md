@@ -888,7 +888,61 @@ This page is generated from `PROBLEMS` in [packages/shared/src/problems.ts](../p
 
 **Message:** The payment gate blocked a payment.
 
-**What to do:** Read the rules it broke in the decision log. If the payment is genuine, approve its invoice (or verify the bank change), then pay again.
+**What to do:** Read the rules it broke in the decision log. If the payment is genuine, approve its invoice (or verify the bank change, or confirm the record it relies on), then pay again.
+
+### gate-confirm-wallet-owner
+
+**Message:** This gate account is a wallet's: sign the confirmation instead.
+
+**What to do:** A wallet owner confirms records with one signature from that wallet, not an email code or passkey. Sign in with the wallet and press Review.
+
+### gate-confirm-no-passkey
+
+**Message:** This account has no passkey. Confirm with an email code.
+
+**What to do:** Ask for an email code instead, or add a passkey to the account first.
+
+### gate-confirm-email-down
+
+**Message:** Email codes aren't available right now. Use a passkey.
+
+**What to do:** Confirm with a passkey, or try again later.
+
+### gate-confirm-email-failed
+
+**Message:** The email couldn't be sent. Try again in a minute.
+
+**What to do:** Ask for the code again in a minute. If it keeps failing, confirm with a passkey.
+
+### gate-confirm-replayed
+
+**Message:** That confirmation was already used. Confirm again.
+
+**What to do:** Each code, passkey answer or signature confirms once. Start the confirmation again.
+
+### gate-confirm-changed
+
+**Message:** The record changed after you looked at it. Check it again before confirming.
+
+**What to do:** Someone changed the vendor's account or card merchant after you opened the review, so nothing was confirmed. Reload the records, check them again, and confirm what you recognize.
+
+### gate-confirm-expired
+
+**Message:** The signed confirmation has expired. Sign it again.
+
+**What to do:** A signed confirmation works for 10 minutes. Sign it again, and check the computer's clock.
+
+### gate-confirm-wrong-wallet
+
+**Message:** That signature isn't from this gate account's wallet.
+
+**What to do:** Sign with the wallet that owns the gate account, over exactly the records shown.
+
+### gate-confirm-passkey-failed
+
+**Message:** That passkey didn't check out. Try again.
+
+**What to do:** Use a passkey added to this account, and confirm within five minutes of starting. Or confirm with an email code.
 
 ### gate-payment-breach
 
