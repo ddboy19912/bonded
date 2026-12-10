@@ -1408,6 +1408,26 @@ describe("records to confirm", () => {
     refunds: [],
   };
 
+  it("shows a vendor just added as waiting, without a reload", async () => {
+    signedIn();
+    vi.spyOn(gateApi, "unconfirmed")
+      .mockResolvedValueOnce({ vendors: [], invoices: [], refunds: [] })
+      .mockResolvedValue({ ...waiting, invoices: [] });
+    vi.spyOn(gateApi, "addVendor").mockResolvedValue({
+      id: "nimbus",
+      name: "Nimbus Cloud",
+      account: "LT12 1000 0111 0100 1000",
+    });
+    showAccount("vendors");
+    expect(await screen.findByText("Nimbus Cloud")).toBeTruthy();
+    expect(screen.queryByText(/to confirm$/)).toBeNull();
+    const modal = await press("Add a vendor");
+    fill(modal, "Vendor", "Nimbus Cloud");
+    fill(modal, "Verified bank account", "LT12 1000 0111 0100 1000");
+    fireEvent.click(within(modal).getByRole("button", { name: "Add vendor" }));
+    expect(await screen.findByText("1 record to confirm")).toBeTruthy();
+  });
+
   it("says payments are held, lists what waits, and confirms it with one wallet signature", async () => {
     signedIn();
     vi.spyOn(gateApi, "unconfirmed")

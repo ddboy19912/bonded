@@ -75,6 +75,7 @@ function VendorForm({
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ["gate-vendors", session, account.id] }),
             queryClient.invalidateQueries({ queryKey: ["gate-accounts"] }),
+            queryClient.invalidateQueries({ queryKey: ["gate-unconfirmed", session, account.id] }),
           ]);
           close();
         });

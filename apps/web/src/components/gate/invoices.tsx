@@ -57,9 +57,10 @@ function InvoiceForm({
             reference: reference.trim(),
             amountUsd,
           });
-          await queryClient.invalidateQueries({
-            queryKey: ["gate-invoices", session, account.id],
-          });
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ["gate-invoices", session, account.id] }),
+            queryClient.invalidateQueries({ queryKey: ["gate-unconfirmed", session, account.id] }),
+          ]);
           close();
         });
       }}
@@ -172,9 +173,14 @@ export function Invoices({ account, session }: { account: GateAccount; session: 
                     confirm="Remove invoice"
                     act={() => gateApi.deleteInvoice(session, account.id, i.id)}
                     then={() =>
-                      queryClient.invalidateQueries({
-                        queryKey: ["gate-invoices", session, account.id],
-                      })
+                      Promise.all([
+                        queryClient.invalidateQueries({
+                          queryKey: ["gate-invoices", session, account.id],
+                        }),
+                        queryClient.invalidateQueries({
+                          queryKey: ["gate-unconfirmed", session, account.id],
+                        }),
+                      ])
                     }
                   />
                 </TableCell>
