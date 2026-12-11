@@ -2042,6 +2042,371 @@ body:has(.landing) {
   justify-content: center;
 }
 
+/* The Playground: the pitch beside its button, one frame of lesson 1's film, then the first few
+   lessons as a track of stops, each with its habit. A playable lesson's stop is lit. */
+.l-pg-blue {
+  color: var(--l-blue);
+}
+.l-pg-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px 48px;
+}
+/* The collage: the film on the right, the code that drives it laid over its left edge. */
+.l-pg-film {
+  position: relative;
+  margin-top: clamp(40px, 6vh, 64px);
+}
+.l-pg-screen {
+  position: relative;
+  margin-left: 26%;
+}
+/* The code overlaps only the floor under the scene, never the people acting it out. */
+.l-pg-code {
+  position: absolute;
+  left: 0;
+  top: calc(100% - 56px);
+  width: min(46%, 600px);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: 10px;
+  background: #0d0f13;
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  overflow: hidden;
+}
+.l-pg-code-bar {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.07);
+  font: 400 12px/1.35 var(--l-mono);
+  color: var(--l-muted);
+}
+.l-pg-code pre {
+  margin: 0;
+  padding: 14px 0;
+  overflow-x: auto;
+  font: 400 13px/1.85 var(--l-mono);
+  color: #d5d8de;
+  font-variant-ligatures: none;
+  /* Room for the longest teaser, so the window doesn't jump as lessons change. */
+  min-height: calc(7 * 1.85em + 28px);
+}
+/* A lesson coming round: its code and caption fade in. */
+.l-pg-swap {
+  animation: l-pg-swap 420ms ease-out;
+}
+@keyframes l-pg-swap {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .l-pg-swap {
+    animation: none;
+  }
+}
+.l-pg-ln {
+  display: block;
+  padding: 0 18px 0 0;
+}
+.l-pg-ln-n {
+  display: inline-block;
+  width: 44px;
+  padding-right: 14px;
+  text-align: right;
+  color: #4a4f58;
+  user-select: none;
+}
+.l-pg-code [data-t="c"] {
+  color: #5f646d;
+}
+.l-pg-code [data-t="s"] {
+  color: var(--l-amber);
+}
+.l-pg-code [data-t="k"] {
+  color: var(--l-soft);
+}
+.l-pg-still {
+  display: block;
+  width: 100%;
+  aspect-ratio: 293 / 150;
+  border-radius: 8px;
+  background: #000;
+  image-rendering: pixelated;
+}
+/* Speech bubbles over the clip, drawn like the film's own: paper, a hard border, a tail. */
+.l-pg-bubble {
+  --tail: 50%;
+  position: absolute;
+  z-index: 2;
+  /* Sized by its words, not by the room left beside it. */
+  width: max-content;
+  max-width: min(300px, 70%);
+  padding: 8px 12px 10px;
+  transform: translate(-50%, -100%);
+  background: #f6f1e4;
+  color: #1a1626;
+  font-size: 14px;
+  line-height: 1.35;
+  box-shadow:
+    0 0 0 2px #1a1626,
+    4px 4px 0 2px rgb(0 0 0 / 0.35);
+  animation: l-pg-pop 0.22s steps(3) both;
+}
+.l-pg-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail);
+  bottom: -9px;
+  width: 12px;
+  height: 9px;
+  margin-left: -6px;
+  background: #f6f1e4;
+  clip-path: polygon(0 0, 100% 0, 30% 100%);
+  filter: drop-shadow(0 2px 0 #1a1626);
+}
+.l-pg-bubble .ticker {
+  vertical-align: -3px;
+}
+.l-pg-who {
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.l-pg-bubble[data-who="agent"] .l-pg-who {
+  color: #2f5ff5;
+}
+.l-pg-bubble[data-who="owner"] .l-pg-who {
+  color: #c2473a;
+}
+.l-pg-bubble[data-who="sender"] .l-pg-who,
+.l-pg-bubble[data-who="note"] .l-pg-who {
+  color: #9a6a14;
+}
+.l-pg-bubble[data-who="red"] .l-pg-who {
+  color: #d9480f;
+}
+@keyframes l-pg-pop {
+  from {
+    transform: translate(-50%, -100%) scale(0.6);
+    opacity: 0;
+  }
+}
+@media (max-width: 640px) {
+  .l-pg-bubble {
+    max-width: 78%;
+    padding: 6px 9px 7px;
+    font-size: 12px;
+  }
+}
+.l-pg-cap {
+  position: absolute;
+  inset: 18px 20px auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font: 400 12px/1.35 var(--l-mono);
+}
+.l-pg-cap span {
+  padding: 7px 11px;
+  border-radius: 4px;
+  background: rgb(7 8 10 / 0.72);
+  color: var(--l-ink);
+}
+.l-pg-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 232px;
+}
+/* The line joins the dots up to the last one shown (the last column starts a column's width
+   from the right), then runs on past it, dashed and fading: the course goes on. */
+.l-pg-track::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  right: calc((100% - 72px) / 4);
+  height: 1px;
+  background: rgb(255 255 255 / 0.14);
+}
+.l-pg-track li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.l-pg-track li:last-child::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  right: 0;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.3) 0 4px, transparent 4px 10px);
+  mask-image: linear-gradient(90deg, #000 30%, transparent);
+}
+.l-pg-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #4a4f58;
+  background: var(--l-bg);
+}
+.l-pg-n {
+  margin-top: 22px;
+  color: #5f646d;
+  white-space: nowrap;
+}
+.l-pg-title {
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--l-dim);
+}
+.l-pg-habit {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #5f646d;
+}
+/* Each stop is a button over the whole stop; the lesson in view is lit. */
+.l-pg-pick {
+  position: absolute;
+  inset: -8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.l-pg-pick:focus-visible {
+  outline: 2px solid var(--l-blue);
+  outline-offset: 2px;
+}
+.l-pg-track li:not([data-on]):hover .l-pg-title {
+  color: var(--l-ink);
+}
+.l-pg-dot,
+.l-pg-n,
+.l-pg-title,
+.l-pg-habit {
+  transition:
+    color 0.3s,
+    background-color 0.3s,
+    box-shadow 0.3s,
+    border-color 0.3s;
+}
+.l-pg-track li[data-on] .l-pg-dot {
+  border: 0;
+  background: var(--l-blue);
+  box-shadow: 0 0 0 6px rgb(60 107 255 / 0.18);
+}
+.l-pg-track li[data-on] .l-pg-n {
+  color: var(--l-blue);
+}
+.l-pg-track li[data-on] .l-pg-title {
+  color: var(--l-ink);
+}
+.l-pg-track li[data-on] .l-pg-habit {
+  color: var(--l-muted);
+}
+/* Mid-size screens: the code sits under the film, overlapping its bottom edge. */
+@media (max-width: 1199px) {
+  .l-pg-screen {
+    margin-left: 0;
+  }
+  .l-pg-code {
+    position: relative;
+    top: auto;
+    width: auto;
+    margin: -48px 6% 0;
+  }
+  .l-pg-track {
+    margin-top: 56px;
+  }
+}
+/* Narrow screens: the track runs down the page, the line down the dots. */
+@media (max-width: 900px) {
+  .l-pg-track {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  /* The line runs from each dot to the next, then on down past the last, dashed and fading. */
+  .l-pg-track {
+    padding-bottom: 36px;
+  }
+  .l-pg-track::before {
+    content: none;
+  }
+  .l-pg-track li:last-child::after {
+    top: 17px;
+    bottom: -52px;
+    left: 6px;
+    right: auto;
+    width: 1px;
+    height: auto;
+    background: repeating-linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.3) 0 4px,
+      transparent 4px 10px
+    );
+    mask-image: linear-gradient(180deg, #000 30%, transparent);
+  }
+  .l-pg-track li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 17px;
+    bottom: -22px;
+    left: 6px;
+    width: 1px;
+    background: rgb(255 255 255 / 0.14);
+  }
+  .l-pg-track li {
+    display: grid;
+    grid-template-columns: 14px 48px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: baseline;
+  }
+  .l-pg-dot {
+    align-self: start;
+    margin-top: 3px;
+  }
+  .l-pg-n {
+    margin-top: 0;
+  }
+  .l-pg-title {
+    margin-top: 0;
+  }
+  .l-pg-habit {
+    grid-column: 3;
+    margin-top: 2px;
+  }
+  .l-pg-cap {
+    position: static;
+    margin-top: 12px;
+  }
+  /* The captions sit under the film here, so the code follows them instead of overlapping. */
+  .l-pg-code {
+    margin: 20px 0 0;
+  }
+  .l-pg-code pre {
+    font-size: 11.5px;
+  }
+  .l-pg-ln-n {
+    width: 34px;
+    padding-right: 10px;
+  }
+  .l-pg-cap span {
+    padding: 0;
+    background: none;
+    color: var(--l-muted);
+  }
+}
+
 /* Narrow screens: one column, and the demo's lane stacks. */
 @media (max-width: 900px) {
   .l-head,

@@ -324,7 +324,7 @@ export function SiteLayout() {
             <Logo className="h-[26px]" />
           </Link>
           <nav
-            className="mx-auto hidden items-center gap-7 font-mono text-[13px] text-muted md:flex"
+            className="mx-auto hidden items-center gap-7 whitespace-nowrap font-mono text-[13px] text-muted lg:flex"
             aria-label="Site"
           >
             {/* In the page's order: test it, enforce its rules, the benchmarks, then cover. */}
@@ -347,7 +347,7 @@ export function SiteLayout() {
               Cover
             </a>
           </nav>
-          <AppLink to={APP_HOME} className={`${buttonClass("light")} ml-auto md:ml-0`}>
+          <AppLink to={APP_HOME} className={`${buttonClass("light")} ml-auto lg:ml-0`}>
             Launch app <span aria-hidden>→</span>
           </AppLink>
         </div>

@@ -3,6 +3,7 @@ import { Token } from "../components/token";
 import { Reveal, useSectionStory } from "../lib/reveal";
 import { AttackDemo } from "./LandingDemo";
 import { FinalCta, Hero, Manifesto } from "./LandingHero";
+import { LandingPlayground } from "./LandingPlayground";
 import { LandingSentinel } from "./LandingSentinel";
 import { LandingGate, LandingIndex } from "./LandingOffchain";
 import { BringYourAgent, Faq, LatestPosts, LiveAgents, Roles, WorksWith } from "./LandingSections";
@@ -18,6 +19,7 @@ export function Landing() {
       <Manifesto />
       <AttackDemo />
       <BringYourAgent />
+      <LandingPlayground />
       <LandingGate />
       <LandingIndex />
       <LandingSentinel />

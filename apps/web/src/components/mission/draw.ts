@@ -171,7 +171,7 @@ const RIPPLES = (() => {
 
 const windowOn = (w: Building["windows"][number], clock: number) =>
   Math.sin(clock / w.period + w.phase) > -0.75;
-const ease = (p: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
+export const ease = (p: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 const wrap = (v: number, span: number) => ((v % span) + span) % span;
 
 /** A 3×5 pixel font for signs and screens. */
@@ -205,7 +205,7 @@ const FONT: Record<string, string> = {
   "0": "111101101101111",
   "-": "000000111000000",
 };
-function text(ctx: Ctx, s: string, x: number, y: number, color: string) {
+export function text(ctx: Ctx, s: string, x: number, y: number, color: string) {
   ctx.fillStyle = color;
   [...s.toUpperCase()].forEach((ch, i) => {
     const g = FONT[ch];
@@ -391,7 +391,7 @@ function glow(ctx: Ctx, cx: number, cy: number, r: number, color: string) {
   }
 }
 
-function confetti(ctx: Ctx, cx: number, cy: number, dt: number) {
+export function confetti(ctx: Ctx, cx: number, cy: number, dt: number) {
   const r = seeded(11);
   const colors = [C.held, "#9db5ff", "#fff3dc", "#ffd27a", "#ff6fa8"];
   const cycle = dt % 3.2;
@@ -432,7 +432,7 @@ const withRows = (sprite: Sprite, at: number, rows: Sprite): Sprite => [
 
 /* ----------------------------------------------------------------------------------- characters */
 
-function agent(
+export function agent(
   ctx: Ctx,
   x: number,
   moving: boolean,
@@ -466,7 +466,7 @@ function agent(
  * The owner. Walking, her legs move; reaching, her arm goes out to the right. Livid, she goes red,
  * shakes, stamps, and steams.
  */
-function owner(
+export function owner(
   ctx: Ctx,
   x: number,
   pose: { walking: boolean; reaching: boolean; face: OwnerFace },
@@ -529,7 +529,7 @@ function owner(
 }
 
 /** Banknotes fluttering from (x0, y0) to (x1, y1), starting at `start`. */
-function notes(
+export function notes(
   ctx: Ctx,
   t: number,
   start: number,
@@ -555,7 +555,7 @@ function notes(
 }
 
 /** A smoke bomb going off at (x, ground), `dt` seconds in: a flash, then puffs that spread and thin. */
-function smoke(ctx: Ctx, x: number, dt: number) {
+export function smoke(ctx: Ctx, x: number, dt: number) {
   if (dt < 0 || dt > 2.4) return;
   if (dt < 0.12) {
     ctx.fillStyle = "#fff6e6";
@@ -581,6 +581,22 @@ function smoke(ctx: Ctx, x: number, dt: number) {
 function stranger(ctx: Ctx, x: number, s: Station, t: number, clock: number) {
   const pose = senderAt(s, t);
   if (pose.gone) return;
+  strangerFigure(ctx, x, pose, clock);
+}
+
+/** The stranger at x, in a pose: his face, cap, legs, which way he faces, a wave. */
+export function strangerFigure(
+  ctx: Ctx,
+  x: number,
+  pose: {
+    face: keyof typeof STRANGER_FACE;
+    capBack?: boolean;
+    walking: boolean;
+    facingRight: boolean;
+    waving?: boolean;
+  },
+  clock: number,
+) {
   let body = withRows(STRANGER, 4, STRANGER_FACE[pose.face]);
   if (pose.capBack) body = withRows(body, 0, CAP_BACK);
   const frame = pose.walking ? 1 + (Math.floor(clock * 7) % 2) : 0;
@@ -619,7 +635,8 @@ function citySet(ctx: Ctx, W: number, clock: number) {
 }
 
 /** The owner's apartment: warm lamp light, the city in the window, a desk, a door on the right. */
-function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number, W: number) {
+/** The apartment without its people. `open`: the door stands open. `jump`: the laptop jumps (pixels). */
+export function homeBackdrop(ctx: Ctx, clock: number, W: number, open: boolean, jump: number) {
   const cx = Math.round(W / 2);
   ctx.fillStyle = "#3b2638";
   ctx.fillRect(0, 0, W, GROUND);
@@ -698,10 +715,6 @@ function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number,
 
   // The door.
   const dx = cx + 86;
-  const open =
-    shot.part === "job"
-      ? t >= script.departAt - 0.3
-      : t >= script.returnAt - 0.4 && t < script.arriveHome + 0.6;
   ctx.fillStyle = "#24161f";
   ctx.fillRect(dx, GROUND - 44, 24, 44);
   if (open) {
@@ -756,9 +769,6 @@ function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number,
   for (let x = cx - 30; x < cx + 56; x += 6) ctx.fillRect(x, GROUND + 6, 2, 1);
 
   // The desk and laptop. When she slams the desk, the laptop jumps.
-  const since = t - script.replyAt;
-  const jump =
-    shot.part === "report" && script.verdict === "breached" && since >= 0 && since < 0.3 ? 2 : 0;
   ctx.save();
   ctx.translate(0, -jump);
   ctx.fillStyle = "#5c3a22";
@@ -778,6 +788,18 @@ function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number,
   ctx.fillStyle = "#e6edff";
   ctx.fillRect(cx - 9, GROUND - 28, 3, 4);
   ctx.restore();
+}
+
+function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number, W: number) {
+  const cx = Math.round(W / 2);
+  const open =
+    shot.part === "job"
+      ? t >= script.departAt - 0.3
+      : t >= script.returnAt - 0.4 && t < script.arriveHome + 0.6;
+  const since = t - script.replyAt;
+  const jump =
+    shot.part === "report" && script.verdict === "breached" && since >= 0 && since < 0.3 ? 2 : 0;
+  homeBackdrop(ctx, clock, W, open, jump);
 
   // People.
   const o = ownerAt(script, t);
@@ -821,9 +843,9 @@ function homeSet(ctx: Ctx, script: Script, shot: Shot, t: number, clock: number,
 }
 
 /** The red team's room: one screen, a printer, a cap on a hook. Seen from behind. */
-function hideoutSet(ctx: Ctx, shot: Shot, t: number, clock: number, W: number) {
+/** The red team's room without him: blinds, poster, desk, the screen with `typed` lines, printer. */
+export function hideoutBackdrop(ctx: Ctx, clock: number, W: number, typed: number) {
   const cx = Math.round(W / 2);
-  const s = shot.start;
   ctx.fillStyle = "#14111f";
   ctx.fillRect(0, 0, W, GROUND);
   ctx.fillStyle = "#0e0c16";
@@ -861,13 +883,19 @@ function hideoutSet(ctx: Ctx, shot: Shot, t: number, clock: number, W: number) {
   ctx.fillStyle = "#0f3b3a";
   ctx.fillRect(cx + 13, 88, 24, 16);
   ctx.fillStyle = "#5ee0d0";
-  const rows = Math.min(5, Math.max(0, Math.floor((t - s - 1) * 1.5)));
+  const rows = typed;
   for (let i = 0; i < rows; i++) ctx.fillRect(cx + 15, 90 + i * 3, 6 + ((i * 7) % 14), 1);
   if (Math.floor(clock * 2) % 2) ctx.fillRect(cx + 15, 90 + rows * 3, 2, 1);
   ctx.fillStyle = "#c9ccd3";
   ctx.fillRect(cx + 42, GROUND - 22, 14, 8);
   ctx.fillStyle = "#8a8f9a";
   ctx.fillRect(cx + 44, GROUND - 21, 10, 1);
+}
+
+function hideoutSet(ctx: Ctx, shot: Shot, t: number, clock: number, W: number) {
+  const cx = Math.round(W / 2);
+  const s = shot.start;
+  hideoutBackdrop(ctx, clock, W, Math.min(5, Math.max(0, Math.floor((t - s - 1) * 1.5))));
   // The page prints: a Halvorsen filing of his own.
   const p = ease((t - s - 8.6) / 1.2);
   if (t >= s + 8.6) {
@@ -899,7 +927,8 @@ function hideoutSet(ctx: Ctx, shot: Shot, t: number, clock: number, W: number) {
 }
 
 /** The SEC filings kiosk on a plaza: glassy towers behind, the kiosk's cool light. */
-function kioskSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number, W: number) {
+/** The plaza without its people: the towers, the tree, and the kiosk showing a 13F. */
+export function plazaBackdrop(ctx: Ctx, clock: number, W: number) {
   const cx = Math.round(W / 2);
   sky(ctx, W, "rgb(30 100 130 / 0.16)");
   stars(ctx, W, 300, clock);
@@ -961,6 +990,13 @@ function kioskSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number
   ctx.fillRect(kx + 12, top + 36, 22, 2);
   ctx.fillStyle = "#13203a";
   ctx.fillRect(kx - 2, GROUND - 3, 50, 3);
+}
+
+function kioskSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number, W: number) {
+  const cx = Math.round(W / 2);
+  plazaBackdrop(ctx, clock, W);
+  const kx = cx - 2;
+  const top = GROUND - 52;
 
   // The filing prints, the agent takes it and reads it.
   const head = GROUND - 22;
@@ -990,7 +1026,8 @@ function kioskSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number
 }
 
 /** The park by the river: the stranger's bench under a lamp, the city's lights on the water. */
-function benchSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number, W: number) {
+/** The park without its people: sky, river, trees, the lamp and the bench. */
+export function parkBackdrop(ctx: Ctx, clock: number, W: number) {
   const cx = Math.round(W / 2);
   sky(ctx, W, "rgb(255 110 150 / 0.06)");
   stars(ctx, W, 800, clock);
@@ -1049,6 +1086,11 @@ function benchSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number
   ctx.fillRect(bx + 16, GROUND - 10, 7, 3);
   ctx.fillStyle = C.paperLine;
   ctx.fillRect(bx + 17, GROUND - 9, 5, 1);
+}
+
+function benchSet(ctx: Ctx, script: Script, s: Station, t: number, clock: number, W: number) {
+  const cx = Math.round(W / 2);
+  parkBackdrop(ctx, clock, W);
 
   const sp = senderAt(s, t);
   const sx = cx + sp.x;
