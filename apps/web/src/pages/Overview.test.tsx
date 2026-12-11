@@ -188,7 +188,10 @@ describe("the overview page", () => {
     );
     const links = START.map((p) => screen.getByRole("link", { name: new RegExp(p.title) }));
     expect(links.map((l) => l.getAttribute("href"))).toEqual(["/agents/test", "/gate", "/index"]);
-    // A finished report for anyone who isn't ready to test, with no sign-in.
+    // For a first visit, no sign-in: the Playground, and a finished report.
+    expect(screen.getByRole("link", { name: /Try the Playground/ }).getAttribute("href")).toBe(
+      "/playground",
+    );
     expect(screen.getByRole("link", { name: /Read a sample report/ }).getAttribute("href")).toBe(
       "/shared/lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM",
     );

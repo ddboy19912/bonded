@@ -209,7 +209,7 @@
     transform: translateY(14px);
   }
 }
-/* The sample report link under the ways in: it arrives just after them. */
+/* The first-visit links under the ways in (Playground, sample report): they arrive just after. */
 .ov-sample {
   animation: ov-fade 0.9s ease 0.3s both;
 }

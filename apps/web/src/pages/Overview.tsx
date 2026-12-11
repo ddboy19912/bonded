@@ -20,7 +20,7 @@ import { ago, short, usd } from "../lib/format";
 import { useOwnCounts } from "../lib/own-counts";
 import { PROVIDER_LOGOS } from "../lib/provider-logos";
 import { useSectionStory } from "../lib/reveal";
-import { SAMPLE_REPORT, TEST_AGENT } from "../lib/routes";
+import { PLAYGROUND, SAMPLE_REPORT, TEST_AGENT } from "../lib/routes";
 import { gradeTone } from "../lib/security";
 import { CountUp } from "../components/count-up";
 import { Skeleton, TierBadge } from "../components/ui";
@@ -137,9 +137,15 @@ function Hero() {
           </li>
         ))}
       </ol>
-      <Link to={SAMPLE_REPORT} className="ov-more ov-sample">
-        Just looking? Read a sample report <span aria-hidden>→</span>
-      </Link>
+      {/* For a first visit: the Playground needs no sign-in, the sample report no agent. */}
+      <div className="ov-sample flex flex-wrap gap-x-10">
+        <Link to={PLAYGROUND} className="ov-more">
+          New here? Try the Playground <span aria-hidden>→</span>
+        </Link>
+        <Link to={SAMPLE_REPORT} className="ov-more">
+          Just looking? Read a sample report <span aria-hidden>→</span>
+        </Link>
+      </div>
     </section>
   );
 }
