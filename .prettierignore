@@ -1,0 +1,13 @@
+node_modules
+dist
+.turbo
+pnpm-lock.yaml
+contracts/evm/lib
+contracts/evm/out
+contracts/evm/cache
+*.md
+contracts/solana/target
+contracts/solana/.anchor
+.astro
+# Byte-for-byte published benchmark export
+research/agentdojo/bonded_ap/data/arena-worlds.json

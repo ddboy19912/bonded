@@ -1,0 +1,33 @@
+{
+  "name": "@bonded/verification",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read on-chain ratings and verify published benchmark data and scoring rules.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run",
+    "scores": "node dist/scores-cli.js"
+  },
+  "dependencies": {
+    "@bonded/sandbox": "workspace:*",
+    "@bondedhq/shared": "workspace:*",
+    "@bondedhq/solana": "workspace:*",
+    "@solana/web3.js": "^1.98.4",
+    "viem": "^2.56.9",
+    "yaml": "^2.9.1"
+  }
+}

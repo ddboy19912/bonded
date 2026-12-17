@@ -1,0 +1,43 @@
+{
+  "name": "bonded",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Public tools, contracts, scoring rules and research for Bonded.",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "docs:troubleshooting": "pnpm --filter @bondedhq/shared docs:troubleshooting",
+    "contracts:build": "cd contracts/evm && forge build",
+    "contracts:test": "cd contracts/evm && forge test -vvv",
+    "contracts:deploy": "contracts/evm/script/deploy.sh",
+    "contracts:smoke": "contracts/evm/script/smoke.sh",
+    "demo:local": "contracts/evm/script/local-demo.sh",
+    "solana:build": "cd contracts/solana && NO_DNA=1 anchor build --ignore-keys",
+    "solana:test": "cd contracts/solana && NO_DNA=1 anchor build --ignore-keys && cargo test",
+    "docs:dev": "pnpm --filter @bonded/docs dev",
+    "release:check": "node scripts/release/check.mjs",
+    "release:packages": "node scripts/release/publish.mjs",
+    "scores": "turbo run build --filter=@bonded/verification... --output-logs=errors-only && pnpm --filter @bonded/verification scores",
+    "verify:benchmarks": "turbo run test --filter=@bonded/verification",
+    "check:public": "node --test scripts/public/check.test.mjs && node scripts/public/check.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.19.0",
+    "eslint": "^10.11.0",
+    "prettier": "^3.9.9",
+    "turbo": "^2.11.4",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.70.1",
+    "vitest": "^5.0.2"
+  }
+}

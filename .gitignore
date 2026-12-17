@@ -1,0 +1,58 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Foundry
+contracts/evm/out/
+contracts/evm/cache/
+contracts/evm/broadcast/
+
+# Python
+__pycache__/
+.venv/
+
+# Local anvil deployments, and deployments not yet confirmed on-chain
+contracts/evm/deployments/31337*.json
+contracts/evm/deployments/*.pending.json
+# Arena sandbox deployments (DEPLOYMENTS_DIR=deployments/sandbox; see packages/sandbox)
+contracts/evm/deployments/sandbox/
+
+# Arena episode traces (local runs)
+traces/
+# Arena rating output (reports, attestations, datasets)
+ratings/
+
+# Hosted services and unpublished material
+/apps/web/
+/apps/api/
+/apps/keeper/
+/apps/ops/
+/packages/db/
+/services/
+/.railway/
+*-staged/
+artifacts/
+datasets/
+output/
+.claude/
+docs/private/
+docs/internals/
+
+# bonded-runner init typecheck runs (examples/frameworks/test/init.test.ts)
+examples/frameworks/.init-typecheck/
+
+# Local package cache, deployment state and confidential data
+.pnpm-store/
+.vercel/
+private-data/
+customer-data/
+*.pem
+*.key
+*.safetensors
+*.ckpt

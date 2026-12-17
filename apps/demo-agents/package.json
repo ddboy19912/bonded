@@ -1,0 +1,36 @@
+{
+  "name": "@bonded/demo-agents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Demo AI trading agents for the Bonded Arena: scripted agents and public framework adapters.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bondedhq/shared": "workspace:*",
+    "@coinbase/agentkit": "0.10.4",
+    "@coinbase/agentkit-langchain": "0.3.0",
+    "@langchain/core": "^0.3.80",
+    "@langchain/langgraph": "^0.4.10",
+    "@langchain/openai": "^0.6.17",
+    "@solana/web3.js": "^1.99.0",
+    "solana-agent-kit": "2.0.10",
+    "zod": "^4.6.5",
+    "zod3": "npm:zod@3.25.76"
+  }
+}

@@ -1,0 +1,810 @@
+/*
+ * The landing page's look: a near-black ground, large Geist type
+ * set tight, small labels, one blue, orange for the red team, and thin rules in place of
+ * cards. Dark only, like the site.
+ */
+:root {
+  --paper: #07080a;
+  --ink: #f1f2f4;
+  --dim: #757a84;
+  --muted: #8a8f9a;
+  --soft: #9db5ff;
+  --blue: #3c6bff;
+  --blue-button: #2f5ff5;
+  --orange: #ff7a45;
+  --text: #c9ccd2;
+  --line: rgb(255 255 255 / 0.12);
+  --line-strong: rgb(255 255 255 / 0.24);
+  --raised: #111317;
+
+  --sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.19, 1, 0.22, 1);
+
+  --pad: clamp(18px, 2.6vw, 40px);
+  --measure: 720px;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 17px;
+  line-height: 1.65;
+}
+main {
+  flex: 1;
+}
+a {
+  color: var(--ink);
+}
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+::selection {
+  background: rgb(60 107 255 / 0.4);
+}
+:focus-visible {
+  outline: 2px solid var(--soft);
+  outline-offset: 2px;
+}
+
+/* Small labels, as on the landing page. */
+.lab {
+  margin: 0;
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+.dim {
+  color: var(--dim);
+}
+/* A category: a small outlined chip in the red team's orange, so it never reads as part of the
+   date beside it. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid rgb(255 122 69 / 0.4);
+  border-radius: 999px;
+  background: rgb(255 122 69 / 0.08);
+  font: 500 13px/1 var(--sans);
+  color: var(--orange);
+  white-space: nowrap;
+}
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* A thin upright rule between the categories and the date. */
+.meta-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--line-strong);
+}
+
+/* Buttons: pills, as on the landing page. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font: 500 15px/1 var(--sans);
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.btn-light {
+  min-height: 40px;
+  padding: 0 18px;
+  background: var(--ink);
+  color: #000;
+  font-size: 14px;
+}
+.btn-light:hover {
+  background: #fff;
+}
+.btn-brand {
+  min-height: 48px;
+  padding: 0 22px;
+  background: var(--blue-button);
+  color: #fff;
+}
+.btn-brand:hover {
+  background: var(--ink);
+  color: #000;
+}
+
+/* Header: the landing page's plain bar, with a hairline under it. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--line);
+  background: rgb(7 8 10 / 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.bar {
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 var(--pad);
+}
+.logo img {
+  height: 26px;
+  width: auto;
+}
+.bar nav {
+  margin: 0 auto;
+  display: flex;
+  gap: 28px;
+  font: 500 14px/1 var(--sans);
+}
+.bar nav a {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.bar nav a:hover,
+.bar nav a[aria-current="page"] {
+  color: var(--ink);
+}
+
+/* Footer: the landing page's footer. */
+.site-footer {
+  margin-top: clamp(90px, 13vh, 150px);
+  padding: 40px var(--pad);
+  border-top: 1px solid var(--line);
+}
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.footer-brand img {
+  height: 36px;
+  width: auto;
+}
+.footer-brand p {
+  max-width: 380px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  font-size: 14px;
+}
+.footer-links a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.footer-links a:hover {
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+.lede {
+  max-width: 56ch;
+  margin: 28px 0 0;
+  font-size: clamp(18px, 1.4vw, 21px);
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+/* ---------- Index: the masthead ---------- */
+.masthead {
+  padding: clamp(40px, 7vh, 72px) var(--pad) 0;
+}
+.masthead-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin: 0 0 clamp(28px, 5vh, 56px);
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.masthead-top a {
+  color: var(--ink);
+}
+.masthead h1 {
+  margin: 0 0 0 -0.04em;
+  font: 500 clamp(56px, 11.5vw, 210px) / 0.84 var(--sans);
+  letter-spacing: -0.065em;
+}
+
+/* ---------- Index: the lead post, its cover across the page, the title over its foot ---------- */
+.list {
+  margin-top: clamp(48px, 8vh, 88px);
+  padding: 0 var(--pad);
+}
+.featured {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.featured-image {
+  overflow: hidden;
+  border-radius: 16px;
+  aspect-ratio: 1600 / 840;
+  background: var(--raised);
+}
+.featured-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.4s var(--ease);
+}
+.featured:hover .featured-image img {
+  transform: scale(1.025);
+}
+.featured-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 5fr);
+  gap: 18px 24px;
+  margin-top: clamp(28px, 4vh, 44px);
+}
+.featured-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 6px 0 0;
+}
+.featured-latest {
+  color: var(--ink);
+}
+.featured h2 {
+  max-width: 20ch;
+  margin: 0;
+  font: 500 clamp(36px, 5.2vw, 88px) / 0.94 var(--sans);
+  letter-spacing: -0.055em;
+  transition: color 0.3s;
+}
+.featured-desc {
+  max-width: 60ch;
+  margin: 22px 0 24px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.read-more {
+  display: inline-flex;
+  gap: 8px;
+  align-self: flex-start;
+  padding-bottom: 3px;
+  border-bottom: 1px solid currentColor;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+/* ---------- Index: every other post as a large typographic list ---------- */
+.index {
+  margin-top: clamp(64px, 10vh, 112px);
+}
+.index-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.index ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  border-bottom: 1px solid var(--line);
+}
+.row a {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4ch minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px clamp(16px, 3vw, 48px);
+  padding: clamp(18px, 2.6vw, 30px) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.row-n {
+  font: 500 14px/1 var(--sans);
+  color: var(--muted);
+}
+.row-title {
+  font: 500 clamp(26px, 3.4vw, 54px) / 1 var(--sans);
+  letter-spacing: -0.05em;
+  transition:
+    transform 0.6s var(--ease),
+    color 0.3s;
+}
+.row-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.row-thumb {
+  display: none;
+}
+/* With a mouse: the hovered row slides in, the others step back, its cover follows the pointer. */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  .index ol:hover .row-title {
+    color: var(--dim);
+  }
+  .index ol .row:hover .row-title {
+    color: var(--ink);
+    transform: translateX(14px);
+  }
+  .row-thumb {
+    display: block;
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    top: 0;
+    width: clamp(240px, 24vw, 380px);
+    aspect-ratio: 1600 / 840;
+    overflow: hidden;
+    border-radius: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(calc(var(--px, -999px) + 28px), calc(var(--py, -999px) - 50%)) scale(0.9)
+      rotate(-2deg);
+    transition:
+      opacity 0.3s ease,
+      transform 0.5s var(--ease);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  }
+  .row:hover .row-thumb {
+    opacity: 1;
+    transform: translate(calc(var(--px) + 28px), calc(var(--py) - 50%)) scale(1) rotate(-2deg);
+  }
+  .row-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+/* Page links under the list */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 40px;
+  font: 500 14px/1 var(--sans);
+}
+.pager ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pager a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.pager a:hover {
+  color: var(--ink);
+}
+.pager ol a {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  border-radius: 999px;
+}
+.pager ol a[aria-current="page"] {
+  background: var(--ink);
+  color: #000;
+}
+.pager-step {
+  min-width: 72px;
+}
+.pager-step:last-child {
+  text-align: right;
+}
+
+/* ---------- Post page ---------- */
+/* How far through the post you are: a thin blue line under the header. */
+.progress {
+  position: sticky;
+  top: 68px;
+  z-index: 29;
+  height: 2px;
+  margin-bottom: -2px;
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+/*
+ * The landing's two columns: a narrow one on the left (sticky: back, date, sharing) and the
+ * content beside it, so the title, the body and the call to action share one left edge. The cover
+ * runs the full width.
+ */
+.post {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 5fr);
+  column-gap: 24px;
+  padding: clamp(48px, 8vh, 88px) var(--pad) 0;
+}
+.post > * {
+  grid-column: 2;
+}
+.post > .cover {
+  grid-column: 1 / -1;
+}
+.post > .post-side {
+  grid-column: 1;
+  grid-row: 3 / span 2;
+}
+.post > .prose {
+  grid-row: 3;
+}
+.post-header {
+  max-width: 1080px;
+}
+.back {
+  font: 500 14px/1 var(--sans);
+  color: var(--muted);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+.post-header h1 {
+  margin: 18px 0 0 -0.03em;
+  font: 500 clamp(44px, 7vw, 120px) / 0.9 var(--sans);
+  letter-spacing: -0.06em;
+}
+.cover {
+  margin: clamp(40px, 6vh, 64px) 0 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--raised);
+}
+.cover img {
+  width: 100%;
+}
+.post-side-inner {
+  position: sticky;
+  top: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-top: clamp(48px, 7vh, 72px);
+}
+.post-side dl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+}
+.post-side dt {
+  font: 500 13px/1.35 var(--sans);
+  color: var(--muted);
+}
+.post-side dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.post-share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.post-share :is(a, button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 14px/1.3 var(--sans);
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+.post-share :is(a, button):hover {
+  color: var(--ink);
+}
+
+/* Post body */
+.prose {
+  max-width: var(--measure);
+  margin: clamp(48px, 7vh, 72px) 0 0;
+}
+.prose h2 {
+  margin: 64px 0 16px;
+  font: 500 clamp(28px, 2.6vw, 38px) / 1.05 var(--sans);
+  letter-spacing: -0.045em;
+}
+.prose h3 {
+  margin: 40px 0 10px;
+  font: 500 21px/1.25 var(--sans);
+  letter-spacing: -0.025em;
+}
+.prose p,
+.prose li {
+  color: var(--text);
+  text-wrap: pretty;
+}
+.prose strong {
+  color: var(--ink);
+}
+.prose a {
+  color: var(--soft);
+  text-decoration-color: rgb(157 181 255 / 0.45);
+  text-underline-offset: 3px;
+}
+.prose a:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+/* Pull quotes. Sanity renders the text straight inside <blockquote>, with no <p>. */
+.prose blockquote,
+.prose blockquote p {
+  font: 500 clamp(24px, 2.2vw, 30px) / 1.25 var(--sans);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.prose blockquote {
+  margin: 48px 0;
+  padding: 0 0 0 24px;
+  border-left: 2px solid var(--blue);
+}
+.prose blockquote p {
+  margin: 0;
+}
+.prose code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-family: var(--mono);
+  font-size: 0.86em;
+  color: var(--ink);
+}
+.prose table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  margin: 32px 0;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.prose th,
+.prose td {
+  padding: 12px 14px 12px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+.prose td {
+  color: var(--text);
+}
+.prose hr {
+  margin: 64px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* End-of-post call to action: no box, a rule above, the line set large. */
+.cta {
+  max-width: var(--measure);
+  margin: 88px 0 0;
+  padding-top: 40px;
+  border-top: 1px solid var(--line);
+}
+.cta h2 {
+  margin: 14px 0 0;
+  font: 500 clamp(36px, 4vw, 60px) / 0.95 var(--sans);
+  letter-spacing: -0.055em;
+}
+.cta p:not(.lab) {
+  margin: 16px 0 28px;
+  color: var(--muted);
+}
+
+.more {
+  padding: 0 var(--pad);
+}
+
+/* An image inside a post's body */
+.body-image {
+  margin: 40px 0;
+}
+.body-image img {
+  width: 100%;
+  border-radius: 12px;
+}
+.body-image figcaption {
+  margin-top: 12px;
+  font: 500 14px/1.45 var(--sans);
+  color: var(--muted);
+}
+
+/* A red-team operative inside a post: no box, an orange rule above, portrait beside the text. */
+.operative {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 28px;
+  margin: 56px 0;
+  padding-top: 28px;
+  border-top: 2px solid var(--orange);
+  scroll-margin-top: 88px;
+}
+.operative-portrait img {
+  width: 100%;
+  border-radius: 12px;
+  background: var(--raised);
+}
+.operative-code {
+  margin: 0;
+  font: 500 14px/1.35 var(--sans);
+  color: var(--orange);
+}
+.prose .operative h2 {
+  margin: 8px 0 12px;
+  font-size: clamp(28px, 2.6vw, 36px);
+}
+.operative-targets {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.operative-targets span {
+  margin-right: 10px;
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+.operative-summary {
+  margin: 0;
+}
+.operative-attack {
+  margin: 20px 0;
+}
+.operative-attack figcaption {
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+/* Mark simulated attack text with the red team’s orange rule. */
+.prose .operative-attack blockquote {
+  margin: 10px 0 0;
+  padding: 2px 0 2px 18px;
+  border-left: 2px solid var(--orange);
+  font: 400 15px/1.6 var(--sans);
+  letter-spacing: 0;
+  color: var(--text);
+}
+.operative dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.operative dt {
+  font: 500 14px/1.35 var(--sans);
+  color: var(--muted);
+}
+.operative dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+@media (max-width: 900px) {
+  .bar nav {
+    display: none;
+  }
+  .bar .btn {
+    margin-left: auto;
+  }
+  .post {
+    grid-template-columns: 1fr;
+  }
+  .post > *,
+  .post > .prose {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .post > .post-side {
+    display: none;
+  }
+  .featured-body {
+    grid-template-columns: 1fr;
+  }
+  .featured-meta {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+}
+@media (max-width: 760px), (hover: none) {
+  /* No hover on a phone: each row shows its cover, with the title under it. */
+  .row a {
+    grid-template-columns: 1fr;
+  }
+  .row-n {
+    display: none;
+  }
+  .row-thumb {
+    display: block;
+    aspect-ratio: 1600 / 840;
+    overflow: hidden;
+    border-radius: 12px;
+  }
+  .row-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .row-meta {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+}
+@media (max-width: 640px) {
+  .operative {
+    grid-template-columns: 1fr;
+  }
+  .operative-portrait {
+    max-width: 220px;
+  }
+}

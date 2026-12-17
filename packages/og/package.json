@@ -1,0 +1,22 @@
+{
+  "name": "@bonded/og",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bonded's link-preview cards: one 1200x630 PNG per page, drawn the same way on the site, the docs and the blog.",
+  "type": "module",
+  "main": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "preview": "node scripts/preview.mjs"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

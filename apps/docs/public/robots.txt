@@ -1,0 +1,6 @@
+# Bonded docs. Search engines and AI assistants are welcome to read and cite every page.
+# For AI assistants: https://docs.bondedhq.xyz/llms.txt (and llms-full.txt, every page in one file).
+User-agent: *
+Allow: /
+
+Sitemap: https://docs.bondedhq.xyz/sitemap-index.xml

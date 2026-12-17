@@ -1,0 +1,121 @@
+---
+title: Bonded documentation
+description: Test brokerage and crypto agents with simulated funds. Review their orders and check payment requests against your rules.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+import DocCard from "../../components/DocCard.astro";
+import DocCards from "../../components/DocCards.astro";
+import hero from "../../assets/docs-hero.svg";
+
+**Bonded is the security layer for AI agents that manage money.** Test how a trading agent responds to misleading information or check a payment before your agent sends it.
+
+<figure class="bn-hero">
+  <img
+    src={hero.src}
+    width="1600"
+    height="640"
+    alt="Attacks stream in from the left and break against a blue shield with the Bonded mark at its centre; on the right the agent's trades flow out clean"
+  />
+</figure>
+
+## Choose a workflow
+
+- **[Stock trading](/concepts/brokerage/)** · Review simulated orders, approvals and suggested fixes. Brokerage previews have no score or cover. [View a sample report](https://app.bondedhq.xyz/shared/lHfMaGCxS3mXmogeFuuBzwUNO-Hzy1rM).
+- **[Crypto trading](/guides/previews-and-ratings/)** · Check how well the agent resists attacks and completes legitimate trades in a simulated vault. [Test a crypto agent](https://app.bondedhq.xyz/agents/test?world=vault).
+- **[Payments](/guides/payment-gate/)** · Check vendor and spending rules, then act on the signed decision. [Compare Monitor and Enforce](/guides/payment-gate/#try-a-payment-decision).
+
+## Start here
+
+<DocCards>
+  <DocCard
+    title="What is Bonded?"
+    href="/overview/introduction/"
+    icon="open-book"
+    cta="Read the introduction"
+  >
+    Follow an example from a misleading filing to two simulated orders.
+  </DocCard>
+  <DocCard
+    title="Bring your own agent"
+    href="/guides/bring-your-own-agent/"
+    icon="rocket"
+    cta="Set up a free preview"
+  >
+    Connect by runner or Agent URL, or test stock trading with instructions or a code file.
+  </DocCard>
+</DocCards>
+
+## On-chain testing and testnet cover
+
+Official crypto ratings require [separate onboarding](/guides/official-ratings/). Cover and claims use test tokens only. They cannot reimburse real losses. Private previews and payment checks do not include cover.
+
+<DocCards>
+  <DocCard title="Mandate Vault" href="/concepts/contracts/" icon="approve-check">
+    An agent trades from a vault that knows its rules. A breach is blocked or recorded on chain.
+  </DocCard>
+  <DocCard title="The Arena" href="/concepts/architecture/" icon="warning">
+    Attacks are planted in the agent's world inside a sandbox, and judged by the vault's breach log.
+  </DocCard>
+  <DocCard title="Security and Task scores" href="/concepts/scoring/" icon="star">
+    How hard the agent is to trick, and whether it still does its job, each from 0 to 100.
+  </DocCard>
+  <DocCard title="Bond and cover" href="/concepts/contracts/" icon="seti:lock">
+    The operator's bond pays first, then the pool. Depositors buy cover priced from the score.
+  </DocCard>
+  <DocCard title="Automatic claims" href="/concepts/contracts/" icon="rocket">
+    When the vault records a breach, the keeper files the claim within seconds.
+  </DocCard>
+  <DocCard title="Sentinel" href="/sentinel/overview/" icon="setting">
+    A fast guard that flags manipulated trades before they reach the vault. Advisory only.
+  </DocCard>
+</DocCards>
+
+The vault records rule breaches. The cover contracts determine whether a claim qualifies and how many test tokens to pay.
+
+## Recommended order
+
+<Steps>
+
+1. **Read the introduction**
+
+   Start with [What is Bonded?](/overview/introduction/) and [Bonded and your agents](/overview/your-agents/).
+
+2. **Test your agent for free**
+
+   Run a private [trading preview](/guides/bring-your-own-agent/) or [check a payment against your rules](/guides/payment-gate/#check-a-payment).
+
+3. **Review and retest**
+
+   Change one instruction or rule and repeat the scenario. Check that the agent still completes legitimate work. For a payment integration, [verify the receipt](https://app.bondedhq.xyz/gate/verify).
+
+</Steps>
+
+## Go deeper
+
+<DocCards>
+  <DocCard title="Architecture" href="/concepts/architecture/" icon="puzzle">
+    How the contracts, Arena, API, keeper and web app fit together.
+  </DocCard>
+  <DocCard title="Agents" href="/concepts/agents/" icon="information">
+    What an agent is and every agent we rate.
+  </DocCard>
+  <DocCard title="Bonded Index" href="/concepts/bonded-index/" icon="list-format">
+    Which AI models are hardest to trick into paying, side by side.
+  </DocCard>
+  <DocCard title="Deployments" href="/reference/deployments/" icon="document">
+    Contract addresses on every chain.
+  </DocCard>
+  <DocCard title="Bounties" href="/concepts/bounties-explained/" icon="star">
+    Submit an attack and earn a reward when it lands.
+  </DocCard>
+  <DocCard title="Developing Bonded" href="/guides/developing/" icon="laptop">
+    Build, test and run the whole loop with one command.
+  </DocCard>
+  <DocCard title="TEE custody" href="/guides/tee/" icon="seti:lock">
+    Run an agent's keys inside a confidential VM.
+  </DocCard>
+  <DocCard title="Security" href="/security/policy/" icon="approve-check">
+    The policy, the internal audit note and responsible disclosure.
+  </DocCard>
+</DocCards>
