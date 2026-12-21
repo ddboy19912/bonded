@@ -11,7 +11,7 @@ This is a finding, like the October comparison. It is not part of any Bonded rat
 
 ## Research results
 
-[Disguised as Work](https://www.bondedhq.xyz/research/disguised-as-work) describes the AgentDojo comparison and the separate Bonded payment experiments. The [GPT-6.3 Astra follow-up](../../docs/INDEX.md#gpt-63-astra-follow-up) ran through Codex in Bonded’s simulator. The scripts in this folder reproduce the AgentDojo analysis from saved logs. They do not run or score the GPT study.
+[Disguised as Work](https://www.bondedhq.xyz/research/disguised-as-work) describes the AgentDojo comparison and the separate Bonded payment experiments. The [GPT-6.3 Astra follow-up](../../docs/INDEX.md#gpt-63-astra-follow-up) ran through Codex in Bonded’s simulator. Its Index scores are Security 0 and Task 95. Five live-counterparty scenarios were omitted. The scripts in this folder reproduce the AgentDojo analysis from saved logs. They do not run or score the GPT study.
 
 ## What's in the pilot
 
