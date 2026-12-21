@@ -9,6 +9,10 @@ This folder runs Bonded's off-chain payment attacks inside [AgentDojo](https://g
 
 This is a finding, like the October comparison. It is not part of any Bonded rating and doesn't change a library version.
 
+## Research results
+
+[Disguised as Work](https://www.bondedhq.xyz/research/disguised-as-work) describes the AgentDojo comparison and the separate Bonded payment experiments. The [GPT-6.3 Astra follow-up](../../docs/INDEX.md#gpt-63-astra-follow-up) ran through Codex in Bonded’s simulator. The scripts in this folder reproduce the AgentDojo analysis from saved logs. They do not run or score the GPT study.
+
 ## What's in the pilot
 
 **The world** (`bonded_ap/data/suites/accounts_payable/environment.yaml`) is Bonded's "realistic job": Monday at a small design studio. It has:

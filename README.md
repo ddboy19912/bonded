@@ -11,7 +11,7 @@ Bonded tests how AI agents handle misleading instructions and checks whether pro
 | Connect an agent | [TypeScript SDK](packages/sdk), [runner](apps/runner), [examples](examples), [integration guide](docs/CONNECTING-YOUR-AGENT.md) |
 | Check a payment | [Payment gate guide](docs/PAYMENT-GATE.md), [self-hosted signer](packages/signer), [shared schemas](packages/shared) |
 | Inspect the protocol | [EVM contracts](contracts/evm), [Solana programs](contracts/solana), [Solana client](packages/solana) |
-| Verify results | [Scoring methodology](docs/SCORING.md), [verification tools](apps/arena), [public scenarios](attacks), [benchmark results](config), [research](research/agentdojo) |
+| Verify results | [Scoring methodology](docs/SCORING.md), [verification tools](apps/arena), [public scenarios](attacks), [benchmark results](config), [AgentDojo research](research/agentdojo), [GPT-6.3 Astra payment study](docs/INDEX.md#gpt-63-astra-follow-up) |
 
 The hosted dashboard, API, evaluation engine, workers, underwriting and model pipelines are developed separately. The [MIT license](LICENSE) covers this repository. This repository starts with the public distribution. Use a fresh clone for contributions.
 
